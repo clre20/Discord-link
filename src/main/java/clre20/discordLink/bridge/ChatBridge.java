@@ -235,6 +235,15 @@ public final class ChatBridge extends ListenerAdapter implements Listener {
                     b.setThumbnail("attachment://icon.png");
                 }
                 embeds.add(b.build());
+                if (data.contents() != null) {
+                    files.add(FileUpload.fromData(c.inventory(data.contentsTitle(), data.contents(), data.contentsRows()), "contents.png"));
+                    embeds.add(new EmbedBuilder()
+                            .setAuthor(cut(msg.discord("showcase.contents-author", "player", name, "item", itemName),
+                                    MessageEmbed.AUTHOR_MAX_LENGTH))
+                            .setColor(rgb)
+                            .setImage("attachment://contents.png")
+                            .build());
+                }
             }
             if (data.inventory() != null) {
                 files.add(FileUpload.fromData(c.inventory(data.inventoryTitle(), data.inventory(), 6), "inventory.png"));

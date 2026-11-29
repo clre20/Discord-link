@@ -13,10 +13,14 @@ import net.kyori.adventure.text.Component;
  * @param inventoryTitle [inv] 介面標題
  * @param ender     [ender] 介面的 27 格
  * @param enderTitle [ender] 介面標題
+ * @param contents  [item] 是界伏盒或束口袋時的內容（每列 9 格），其他物品為 null
+ * @param contentsRows 內容的列數
+ * @param contentsTitle 內容圖片的標題
  */
 public record ShowcaseData(String player, Component itemName, int itemAmount, ItemView item,
                            ItemView[] inventory, Component inventoryTitle,
-                           ItemView[] ender, Component enderTitle) {
+                           ItemView[] ender, Component enderTitle,
+                           ItemView[] contents, int contentsRows, Component contentsTitle) {
 
     public boolean isEmpty() {
         return item == null && inventory == null && ender == null;

@@ -12,10 +12,13 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -180,6 +183,26 @@ public final class DiscordListener extends ListenerAdapter {
                 ? queryDc(option(event, "player"))
                 : queryMc(option(event, "user"));
         event.reply(cut(reply, MAX_REPLY)).setEphemeral(true).queue();
+    }
+
+    /** /querydc 的玩家名稱自動完成：列出已綁定的玩家，管理員直接選，不用自己打或複製。 */
+    @Override
+    public void onCommandAutoCompleteInteraction(@NotNull CommandAutoCompleteInteractionEvent event) {
+        if (!event.getName().equals("querydc") || !event.getFocusedOption().getName().equals("player")) {
+            return;
+        }
+        Member member = event.getMember();
+        if (member == null || !(member.hasPermission(Permission.ADMINISTRATOR) || member.hasPermission(Permission.MANAGE_SERVER))) {
+            event.replyChoices(List.of()).queue(ok -> { }, err -> { });
+            return;
+        }
+        String typed = cut(event.getFocusedOption().getValue().trim(), 40);
+        List<Command.Choice> choices = new java.util.ArrayList<>();
+        for (String n : plugin.store().boundNames(typed, OptionData.MAX_CHOICES)) {
+            String v = cut(n, OptionData.MAX_CHOICE_VALUE_LENGTH);
+            choices.add(new Command.Choice(v, v));
+        }
+        event.replyChoices(choices).queue(ok -> { }, err -> { });
     }
 
     private static String option(SlashCommandInteractionEvent event, String key) {

@@ -113,10 +113,10 @@ public final class DiscordBot {
             }
             j.updateCommands().addCommands(
                     Commands.slash("querydc", limit(msg.discord("slash.querydc-description")))
-                            .addOption(OptionType.STRING, "player", limit(msg.discord("slash.querydc-option")), true)
+                            .addOption(OptionType.STRING, "player", limit(msg.discord("slash.querydc-option")), true, true)
                             .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER)),
                     Commands.slash("querymc", limit(msg.discord("slash.querymc-description")))
-                            .addOption(OptionType.STRING, "user", limit(msg.discord("slash.querymc-option")), true)
+                            .addOption(OptionType.USER, "user", limit(msg.discord("slash.querymc-option")), true)
                             .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER)),
                     Commands.slash("playerlist", limit(msg.discord("slash.playerlist-description")))
                             .setContexts(net.dv8tion.jda.api.interactions.InteractionContextType.GUILD)

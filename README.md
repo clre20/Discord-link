@@ -27,11 +27,12 @@ DiscordLink 是專為 Paper 26.x 伺服器設計的一站式 Discord 整合插�
   * 被禁言插件取消的發言不會轉送。
 * **控制台頻道**：後台日誌合併分批轉送至 Discord（自動遮蔽 IP 與 Token），指定身分組可在頻道輸入指令，並具備完整指令黑名單。
 * **伺服器事件通知**：開關服（純文字）、加入、離開、首次加入、死亡、成就進度（附原版圖示，含 [CustomMilestone](https://github.com/clre20/CustomMilestone) 自訂成就）；皆可獨立開關與分派不同頻道。
-* **線上玩家清單**：在聊天頻道輸入 `playerlist`，或使用斜線指令 `/playerlist`，回覆與遊戲內 Tab 清單相同之渲染圖片（含頭像、延遲、前後綴）。
+* **線上玩家清單**：在聊天頻道輸入 `playerlist`，或使用斜線指令 `/playerlist`，回覆與遊戲內 Tab 清單相同之渲染圖片（含頭像、延遲、前後綴）；預設不會自動刪除（`chat.playerlist-delete-seconds` 可設定秒數）。
+* **管理員查詢**：`/querydc` 輸入時會列出已綁定的玩家可直接選；`/querymc` 直接選 Discord 用戶，不需複製 ID（需「管理員」或「管理伺服器」權限）。
 * **物品展示（Showcase）**：
   * 聊天輸入 `[item]` 產生懸浮預覽，點擊開啟物品介面。
   * `[inv]`、`[ender]` 點擊開啟背包／終界箱快照介面；支援潛影盒與束口袋內容物預覽。
-  * Discord 端附帶精緻嵌入卡片與渲染圖片。
+  * Discord 端附帶精緻嵌入卡片與渲染圖片；`[item]` 拿著潛影盒或束口袋時，另外附上內容物圖片。
 * **版本檢查與 HttpHub 整合**：
   * 若伺服器安裝 [HttpHub](https://github.com/clre20/HttpHub)，自動向 HttpHub 登記集中更新檢查，免開額外連線。
 
@@ -82,7 +83,7 @@ DiscordLink 開放統一的 Bot 接口，讓其他插件（例如商城、郵件
 <dependency>
     <groupId>clre20</groupId>
     <artifactId>DiscordLink</artifactId>
-    <version>1.9.4</version>
+    <version>1.10.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -226,7 +227,7 @@ Add to your `pom.xml`:
 <dependency>
     <groupId>clre20</groupId>
     <artifactId>DiscordLink</artifactId>
-    <version>1.9.4</version>
+    <version>1.10.0</version>
     <scope>provided</scope>
 </dependency>
 ```

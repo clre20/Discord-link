@@ -197,6 +197,20 @@ public final class LinkStore {
         return name == null ? null : nameIndex.get(name.toLowerCase(Locale.ROOT));
     }
 
+    /** 已綁定玩家中名稱以 prefix 開頭的（不分大小寫，依字母排序），最多 limit 個；給斜線指令的自動完成。 */
+    public List<String> boundNames(String prefix, int limit) {
+        String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        List<String> out = new ArrayList<>();
+        for (Binding b : bindings.values()) {
+            String n = b.name();
+            if (n != null && !n.isEmpty() && n.toLowerCase(Locale.ROOT).startsWith(p)) {
+                out.add(n);
+            }
+        }
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
+    }
+
     /** 已知的名稱，沒有時回傳 null。 */
     public String nameOf(UUID uuid) {
         Binding b = bindings.get(uuid);

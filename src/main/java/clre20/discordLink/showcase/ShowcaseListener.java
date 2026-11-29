@@ -59,7 +59,8 @@ public final class ShowcaseListener implements Listener {
     private static final int MAX_MENTIONS = 5;
 
     private record Capture(ItemStack hand, Component itemName, ItemStack[] itemGui, ItemStack[] inventoryGui,
-                           ItemStack[] enderGui, ItemView handView, ItemView[] inventoryViews, ItemView[] enderViews) {
+                           ItemStack[] enderGui, ItemView handView, ItemView[] inventoryViews, ItemView[] enderViews,
+                           ItemView[] contentsViews, int contentsRows) {
     }
 
     private record Keywords(List<String> source, Pattern pattern) {
@@ -133,7 +134,9 @@ public final class ShowcaseListener implements Listener {
                     ShowcaseData data = new ShowcaseData(owner, cap.itemName(),
                             cap.hand() == null ? 1 : cap.hand().getAmount(), cap.handView(),
                             cap.inventoryViews(), menu.title(SnapshotMenu.Kind.INVENTORY, owner),
-                            cap.enderViews(), menu.title(SnapshotMenu.Kind.ENDER, owner));
+                            cap.enderViews(), menu.title(SnapshotMenu.Kind.ENDER, owner),
+                            cap.contentsViews(), cap.contentsRows(), cap.contentsViews() == null ? null
+                                    : plugin.messages().componentWith("showcase.gui.contents-title", Map.of("item", cap.itemName())));
                     if (views && !data.isEmpty()) {
                         pending.put(event, data);
                     }
@@ -194,6 +197,8 @@ public final class ShowcaseListener implements Listener {
             Component name = null;
             ItemStack[] itemGui = null;
             ItemView handView = null;
+            ItemView[] contentsViews = null;
+            int contentsRows = 0;
             if (item) {
                 ItemStack h = player.getInventory().getItemInMainHand();
                 hand = ItemCapture.empty(h) ? null : h.clone();
@@ -201,13 +206,26 @@ public final class ShowcaseListener implements Listener {
                 itemGui = menu.itemLayout(hand);
                 if (views) {
                     handView = hand == null ? ItemCapture.air(advanced) : ItemCapture.view(hand, player, true, advanced);
+                    // 界伏盒、束口袋：另外附上內容圖片（界伏盒固定 3 列，束口袋依數量，最多 6 列）
+                    List<ItemStack> inside = hand == null ? null : SnapshotMenu.contents(hand);
+                    if (inside != null) {
+                        boolean shulker = hand.getType().getKey().getKey().endsWith("shulker_box");
+                        int n = Math.min(inside.size(), 54);
+                        contentsRows = shulker ? Math.max(3, (n + 8) / 9) : Math.max(1, (n + 8) / 9);
+                        ItemStack[] grid = new ItemStack[contentsRows * 9];
+                        for (int i = 0; i < n; i++) {
+                            grid[i] = inside.get(i);
+                        }
+                        contentsViews = ItemCapture.views(grid, player);
+                    }
                 }
             }
             ItemStack[] invGui = inv ? menu.inventoryLayout(player) : null;
             ItemStack[] enderGui = ender ? menu.enderLayout(player) : null;
             return new Capture(hand, name, itemGui, invGui, enderGui, handView,
                     views && invGui != null ? ItemCapture.views(invGui, player) : null,
-                    views && enderGui != null ? ItemCapture.views(enderGui, player) : null);
+                    views && enderGui != null ? ItemCapture.views(enderGui, player) : null,
+                    contentsViews, contentsRows);
         };
         try {
             if (Bukkit.isPrimaryThread()) {

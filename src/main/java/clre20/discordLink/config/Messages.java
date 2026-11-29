@@ -45,7 +45,10 @@ public final class Messages {
             Map.entry("discord.notify.advancement-challenge.text", "🏆 {player} 完成了挑戰 [{advancement}]"),
             Map.entry("discord.notify.advancement-challenge.color", "#9B59B6"),
             Map.entry("http.missing-action", "缺少 action（query_dc、query_mc、all）"),
-            Map.entry("http.unknown-action", "未知的 action（query_dc、query_mc、all）")
+            Map.entry("http.unknown-action", "未知的 action（query_dc、query_mc、all）"),
+            // 1.10.0：/querymc 改成直接選用戶，/querydc 會列出已綁定的玩家
+            Map.entry("discord.slash.querydc-option", "Minecraft 玩家名稱或 UUID"),
+            Map.entry("discord.slash.querymc-option", "Discord 用戶 ID 或提及")
     );
 
     private void upgrade(YamlConfiguration user, YamlConfiguration merged) {

@@ -1,7 +1,7 @@
 # DiscordLink 訊息
 # 遊戲內文字支援 MiniMessage（<green>、<gradient:blue:aqua>…）與 & 顏色碼
 # 變數格式 {name}；\n 換行
-messages-version: 3
+messages-version: 4
 
 no-permission: "<red>沒有權限。"
 player-only: "<red>只有玩家能用這個指令。"
@@ -227,9 +227,9 @@ discord:
     color: "#3498DB"
   slash:
     querydc-description: "用 Minecraft 玩家名稱查詢綁定的 Discord"
-    querydc-option: "Minecraft 玩家名稱或 UUID"
+    querydc-option: "Minecraft 玩家名稱或 UUID（輸入時會列出已綁定的玩家）"
     querymc-description: "用 Discord 用戶查詢綁定的 Minecraft 帳號"
-    querymc-option: "Discord 用戶 ID 或提及"
+    querymc-option: "要查詢的 Discord 用戶（直接選擇）"
     guild-only: "這個指令只能在伺服器中使用。"
     no-permission: "❌ 需要「管理員」或「管理伺服器」權限。"
     invalid-id: "❌ Discord ID 或提及格式不正確。"
@@ -244,6 +244,8 @@ discord:
     item-author: "{player} 的物品"
     item-title: "{item}"
     item-title-amount: "{item} x{amount}"
+    # [item] 是界伏盒或束口袋時，另外附上的內容圖片
+    contents-author: "{item} 的內容"
     inventory-author: "{player} 的背包"
     inventory-color: "#AAAAAA"
     ender-author: "{player} 的終界箱"

@@ -257,7 +257,7 @@ public final class SnapshotMenu implements Listener {
     }
 
     /** 界伏盒與束口袋的內容；不是容器時回傳 null。 */
-    private static List<ItemStack> contents(ItemStack item) {
+    static List<ItemStack> contents(ItemStack item) {
         var container = item.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
         if (container != null) {
             return container.contents();

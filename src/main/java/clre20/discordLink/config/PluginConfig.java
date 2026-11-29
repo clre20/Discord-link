@@ -53,7 +53,7 @@ public final class PluginConfig {
     private volatile boolean escapeMarkdown = true;
     private volatile int maxLengthToMinecraft = 256;
     private volatile String playerlistKeyword = "playerlist";
-    private volatile int playerlistDeleteSeconds = 30;
+    private volatile int playerlistDeleteSeconds = 0;
     private volatile String playerlistName = "luckperms";
 
     private volatile boolean consoleEnabled;
@@ -178,7 +178,7 @@ public final class PluginConfig {
         escapeMarkdown = c.getBoolean("chat.escape-markdown", true);
         maxLengthToMinecraft = clamp(c.getInt("chat.max-length-to-minecraft", 256), 16, 2000);
         playerlistKeyword = trim(c.getString("chat.playerlist-keyword", "playerlist"));
-        playerlistDeleteSeconds = clamp(c.getInt("chat.playerlist-delete-seconds", 30), 0, 3600);
+        playerlistDeleteSeconds = clamp(c.getInt("chat.playerlist-delete-seconds", 0), 0, 3600);
         String pn = trim(c.getString("chat.playerlist-name", "luckperms")).toLowerCase(Locale.ROOT);
         playerlistName = pn.equals("tab") ? "tab" : "luckperms";
 
@@ -282,6 +282,10 @@ public final class PluginConfig {
         for (String type : NOTIFY_TYPES) {
             move(old, merged, "notifications." + type, "notifications." + type + ".enabled");
             move(old, merged, "notifications.channel-id", "notifications." + type + ".channel-id");
+        }
+        // 1.10.0：線上玩家清單改成預設不刪除；舊版沒改過的預設值 30 一起換成 0
+        if (old.getInt("config-version", 0) < 5 && old.getInt("chat.playerlist-delete-seconds", -1) == 30) {
+            merged.set("chat.playerlist-delete-seconds", 0);
         }
     }
 

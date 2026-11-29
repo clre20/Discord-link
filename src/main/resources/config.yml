@@ -1,6 +1,6 @@
 # DiscordLink 設定檔
 # 顯示文字都在 messages.yml
-config-version: 4
+config-version: 5
 
 # 訊息前綴（MiniMessage 或 & 顏色碼）
 prefix: "<aqua>[DiscordLink]</aqua> "
@@ -54,8 +54,8 @@ chat:
   max-length-to-minecraft: 256
   # 在聊天頻道輸入這個字（不分大小寫）會列出線上玩家；留空關閉（/playerlist 斜線指令不受影響）
   playerlist-keyword: "playerlist"
-  # 線上玩家清單訊息幾秒後自動刪除（0 = 不刪除）
-  playerlist-delete-seconds: 30
+  # 線上玩家清單訊息幾秒後自動刪除（0 = 不刪除，預設）
+  playerlist-delete-seconds: 0
   # 線上玩家清單圖片的名稱：luckperms = LuckPerms 前綴＋玩家名稱；tab = 遊戲內 Tab 清單的名稱（例如城鎮前綴）
   playerlist-name: "luckperms"
 
