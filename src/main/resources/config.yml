@@ -6,8 +6,21 @@ config-version: 5
 prefix: "<aqua>[DiscordLink]</aqua> "
 
 database:
+  # sqlite（預設）或 mysql；改了要重開服才會生效
+  # 換類型後啟動時會先把舊資料庫升級到最新格式，再自動搬到新的資料庫（新的是空的才搬；舊資料保留當備份）
+  type: sqlite
   # SQLite 檔名（放在插件資料夾，只能用英數字、. _ -）
   sqlite-file-name: "database.db"
+  mysql:
+    host: localhost
+    port: 3306
+    database: minecraft
+    username: root
+    password: ""
+    # 資料表名稱前綴（多個插件共用同一個資料庫時用來區分）
+    table-prefix: discordlink_
+    # 額外的連線參數
+    properties: "useSSL=false&characterEncoding=utf8&serverTimezone=UTC"
 
 discord:
   # 機器人 Token

@@ -1,12 +1,10 @@
 package clre20.discordLink.data;
 
-import java.io.File;
-import java.sql.Connection;
-import java.sql.DriverManager;
+import org.bukkit.plugin.java.JavaPlugin;
+
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -27,7 +25,8 @@ import java.util.function.Consumer;
  * 綁定與免驗證名單。
  * <ul>
  *   <li>全部資料放在記憶體，查詢不碰硬碟，任何執行緒都可以讀。</li>
- *   <li>修改先改記憶體，再交給單一資料庫執行緒依序寫入 SQLite（同一條連線）；關服時等待寫完。</li>
+ *   <li>修改先改記憶體，再交給單一資料庫執行緒依序寫入 SQLite 或 MySQL（同一條連線）；關服時等待寫完。</li>
+ *   <li>換資料庫類型時，啟動會先升級舊資料庫，再把資料搬到新的資料庫。</li>
  * </ul>
  */
 public final class LinkStore {
@@ -40,7 +39,10 @@ public final class LinkStore {
 
     public enum BindResult { OK, LIMIT, ALREADY_BOUND }
 
-    private final File file;
+    static final List<String> TABLES = List.of("bindings", "bypass_list");
+
+    private final JavaPlugin plugin;
+    private final SqlStore.Settings settings;
     private final Consumer<String> onError;
     private final ExecutorService db = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "DiscordLink-Database");
@@ -48,7 +50,7 @@ public final class LinkStore {
         return t;
     });
     /** 只在資料庫執行緒使用。 */
-    private Connection conn;
+    private SqlStore conn;
 
     private final Map<UUID, Binding> bindings = new ConcurrentHashMap<>();
     /** Discord ID → 綁定的 UUID（值為不可變集合，整份替換）。 */
@@ -58,25 +60,19 @@ public final class LinkStore {
     /** 小寫名稱 → UUID（綁定與免驗證的玩家）。 */
     private final Map<String, UUID> nameIndex = new ConcurrentHashMap<>();
 
-    public LinkStore(File file, Consumer<String> onError) {
-        this.file = file;
+    public LinkStore(JavaPlugin plugin, SqlStore.Settings settings, Consumer<String> onError) {
+        this.plugin = plugin;
+        this.settings = settings;
         this.onError = onError;
     }
 
     /** 開啟資料庫並載入全部資料（在資料庫執行緒執行，這裡等待完成）。 */
     public void load() throws Exception {
         Future<?> f = db.submit(() -> {
-            conn = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
-            try (Statement st = conn.createStatement()) {
-                st.execute("PRAGMA busy_timeout=5000");
-                st.execute("CREATE TABLE IF NOT EXISTS bindings (uuid VARCHAR(36) PRIMARY KEY, dc_id VARCHAR(20))");
-                st.execute("CREATE TABLE IF NOT EXISTS bypass_list (uuid VARCHAR(36) PRIMARY KEY)");
-            }
-            addColumnIfMissing("bindings", "name");
-            addColumnIfMissing("bypass_list", "name");
+            conn = SqlStore.openAndMigrate(plugin, settings, TABLES, LinkStore::schema);
 
-            try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT uuid, dc_id, name FROM bindings")) {
+            try (PreparedStatement st = conn.prepare("SELECT uuid, dc_id, name FROM bindings");
+                 ResultSet rs = st.executeQuery()) {
                 while (rs.next()) {
                     UUID uuid = parse(rs.getString(1));
                     String dc = rs.getString(2);
@@ -86,8 +82,8 @@ public final class LinkStore {
                     putBinding(new Binding(uuid, dc, rs.getString(3)));
                 }
             }
-            try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT uuid, name FROM bypass_list")) {
+            try (PreparedStatement st = conn.prepare("SELECT uuid, name FROM bypass_list");
+                 ResultSet rs = st.executeQuery()) {
                 while (rs.next()) {
                     UUID uuid = parse(rs.getString(1));
                     if (uuid != null) {
@@ -106,28 +102,19 @@ public final class LinkStore {
         }
     }
 
-    private void addColumnIfMissing(String table, String column) throws SQLException {
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
-            while (rs.next()) {
-                if (column.equalsIgnoreCase(rs.getString("name"))) {
-                    return;
-                }
-            }
-        }
-        try (Statement st = conn.createStatement()) {
-            st.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " VARCHAR(16)");
-        }
+    /** 建立與升級資料表（可重複執行）。 */
+    private static void schema(SqlStore db) throws SQLException {
+        db.execute("CREATE TABLE IF NOT EXISTS bindings (uuid VARCHAR(36) PRIMARY KEY, dc_id VARCHAR(20))");
+        db.execute("CREATE TABLE IF NOT EXISTS bypass_list (uuid VARCHAR(36) PRIMARY KEY)");
+        db.addColumn("bindings", "name", "VARCHAR(16)");
+        db.addColumn("bypass_list", "name", "VARCHAR(16)");
     }
 
     /** 等待寫完並關閉連線。 */
     public void close() {
         db.submit(() -> {
             if (conn != null) {
-                try {
-                    conn.close();
-                } catch (SQLException ignored) {
-                }
+                conn.close();
             }
         });
         db.shutdown();
@@ -248,7 +235,7 @@ public final class LinkStore {
             return BindResult.LIMIT;
         }
         putBinding(new Binding(uuid, discordId, name));
-        write("INSERT OR REPLACE INTO bindings (uuid, dc_id, name) VALUES (?, ?, ?)", uuid.toString(), discordId, name);
+        write(REPLACE_BINDING, uuid.toString(), discordId, name);
         return BindResult.OK;
     }
 
@@ -298,7 +285,7 @@ public final class LinkStore {
         }
         bypass.put(uuid, n);
         index(n, uuid);
-        write("INSERT OR REPLACE INTO bypass_list (uuid, name) VALUES (?, ?)", uuid.toString(), n);
+        write(REPLACE_BYPASS, uuid.toString(), n);
         return true;
     }
 
@@ -359,13 +346,25 @@ public final class LinkStore {
         }
     }
 
+    /** 由 write() 在資料庫執行緒換成對應資料庫的語法。 */
+    private static final String REPLACE_BINDING = "\0replace-binding";
+    private static final String REPLACE_BYPASS = "\0replace-bypass";
+
+    private String resolve(String sql) {
+        return switch (sql) {
+            case REPLACE_BINDING -> conn.replaceInto("bindings", List.of("uuid", "dc_id", "name"));
+            case REPLACE_BYPASS -> conn.replaceInto("bypass_list", List.of("uuid", "name"));
+            default -> sql;
+        };
+    }
+
     private void write(String sql, String... params) {
         try {
             db.execute(() -> {
             if (conn == null) {
                 return;
             }
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            try (PreparedStatement ps = conn.prepare(resolve(sql))) {
                 for (int i = 0; i < params.length; i++) {
                     ps.setString(i + 1, params[i]);
                 }

@@ -59,7 +59,10 @@ public final class DiscordLink extends JavaPlugin {
         messages = new Messages(this);
         loadFiles();
 
-        store = new LinkStore(new File(getDataFolder(), config.dbFile()),
+        // database.type：sqlite（預設，檔名 sqlite-file-name）或 mysql
+        org.bukkit.configuration.ConfigurationSection dbSection = org.bukkit.configuration.file.YamlConfiguration
+                .loadConfiguration(new File(getDataFolder(), "config.yml")).getConfigurationSection("database");
+        store = new LinkStore(this, clre20.discordLink.data.SqlStore.Settings.load(this, dbSection, config.dbFile(), "discordlink_"),
                 reason -> getLogger().warning(messages.console("db-error", "reason", reason)));
         try {
             store.load();

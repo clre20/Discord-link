@@ -33,6 +33,7 @@ DiscordLink 是專為 Paper 26.x 伺服器設計的一站式 Discord 整合插�
   * 聊天輸入 `[item]` 產生懸浮預覽，點擊開啟物品介面。
   * `[inv]`、`[ender]` 點擊開啟背包／終界箱快照介面；支援潛影盒與束口袋內容物預覽。
   * Discord 端附帶精緻嵌入卡片與渲染圖片；`[item]` 拿著潛影盒或束口袋時，另外附上內容物圖片。
+* **資料庫**：預設 SQLite，可改用 MySQL（`database.type`）；換類型後啟動時會先升級舊資料庫，再自動把綁定與免驗證名單搬過去。
 * **版本檢查與 HttpHub 整合**：
   * 若伺服器安裝 [HttpHub](https://github.com/clre20/HttpHub)，自動向 HttpHub 登記集中更新檢查，免開額外連線。
 
@@ -83,7 +84,7 @@ DiscordLink 開放統一的 Bot 接口，讓其他插件（例如商城、郵件
 <dependency>
     <groupId>clre20</groupId>
     <artifactId>DiscordLink</artifactId>
-    <version>1.10.0</version>
+    <version>1.11.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -227,7 +228,7 @@ Add to your `pom.xml`:
 <dependency>
     <groupId>clre20</groupId>
     <artifactId>DiscordLink</artifactId>
-    <version>1.10.0</version>
+    <version>1.11.0</version>
     <scope>provided</scope>
 </dependency>
 ```
