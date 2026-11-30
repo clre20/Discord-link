@@ -262,7 +262,7 @@ public final class ChatBridge extends ListenerAdapter implements Listener {
                         .build());
             }
         } catch (Exception | LinkageError e) {
-            plugin.getLogger().fine("render failed: " + e);
+            plugin.getLogger().fine(clre20.discordLink.config.ConsoleText.t("render-failed", "reason", e));
             return Attachments.NONE;
         }
         return new Attachments(embeds, files);

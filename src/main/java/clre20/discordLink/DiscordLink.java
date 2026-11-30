@@ -215,7 +215,7 @@ public final class DiscordLink extends JavaPlugin {
             getLogger().info(messages.console("messages-filled", "count", messages.lastFilled()));
         }
         for (String bad : config.badFilters()) {
-            getLogger().warning("console.filters: invalid regex " + bad);
+            getLogger().warning(messages.console("filter-invalid", "regex", bad));
         }
         if (config.badDbName()) {
             getLogger().warning(messages.console("bad-db-name"));
