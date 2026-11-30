@@ -370,6 +370,7 @@ public final class LinkStore {
                 }
                 ps.executeUpdate();
             } catch (SQLException e) {
+                conn.markSuspect();
                 onError.accept(e.getMessage());
             }
             });
