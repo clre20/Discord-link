@@ -92,28 +92,26 @@ public final class DiscordLinkCommand implements TabExecutor {
     }
 
     private void status(CommandSender sender) {
-        sender.sendMessage("§e=== DiscordLink 機器人與接口狀態 ===");
+        msg().line(sender, "status.header");
         boolean ready = plugin.bot() != null && plugin.bot().ready();
         net.dv8tion.jda.api.JDA jda = plugin.bot() != null ? plugin.bot().jda() : null;
         if (ready && jda != null) {
-            String botTag = jda.getSelfUser().getName();
-            long ping = jda.getGatewayPing();
-            sender.sendMessage("§f- 機器人狀態: §a運行中 §7(Bot: §b" + botTag + "§7, Ping: §e" + ping + "ms§7)");
+            msg().line(sender, "status.bot-online", "bot", jda.getSelfUser().getName(), "ping", jda.getGatewayPing());
         } else {
-            sender.sendMessage("§f- 機器人狀態: §c未連線");
+            msg().line(sender, "status.bot-offline");
         }
         int bindingsCount = plugin.store() != null ? plugin.store().allBindings().size() : 0;
-        sender.sendMessage("§f- 已綁定玩家總數: §a" + bindingsCount + " §f人");
+        msg().line(sender, "status.bindings", "count", bindingsCount);
 
         var botService = plugin.botService();
         List<clre20.discordLink.api.DiscordBotService.PluginDiscordInfo> list = botService != null ? botService.getConnectedPlugins() : List.of();
-        sender.sendMessage("§e=== 已連接與調用 Bot 接口的插件 (" + list.size() + ") ===");
+        msg().line(sender, "status.plugins-header", "count", list.size());
         if (list.isEmpty()) {
-            sender.sendMessage("§7目前尚無外部插件調用 DiscordLink 接口。");
+            msg().line(sender, "status.plugins-none");
         } else {
             for (clre20.discordLink.api.DiscordBotService.PluginDiscordInfo info : list) {
-                sender.sendMessage("§f- §b" + info.pluginName() + " §8| 私訊: §f" + info.dmCount()
-                        + " §8| 頻道: §f" + info.channelCount() + " §8| 查詢: §f" + info.queryCount());
+                msg().line(sender, "status.plugin-line", "plugin", info.pluginName(), "dm", info.dmCount(),
+                        "channel", info.channelCount(), "query", info.queryCount());
             }
         }
     }
@@ -127,7 +125,7 @@ public final class DiscordLinkCommand implements TabExecutor {
             msg().line(sender, "help.version", "label", label);
         }
         if (sender.hasPermission(PERM_ADMIN)) {
-            for (String k : new String[]{"query", "unbind", "list", "bypass", "reload"}) {
+            for (String k : new String[]{"query", "unbind", "list", "bypass", "status", "reload"}) {
                 msg().line(sender, "help." + k, "label", label);
             }
         }

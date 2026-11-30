@@ -101,8 +101,9 @@ public final class DiscordBotServiceImpl implements DiscordBotService {
     public CompletableFuture<Boolean> sendDirectMessage(Plugin caller, UUID playerUuid, String text, MessageEmbed embed, List<FileUpload> files) {
         PluginUsage u = getUsage(caller);
         u.dm.incrementAndGet();
-        String fileNames = (files != null && !files.isEmpty()) ? " (附件數: " + files.size() + ")" : "";
-        plugin.getLogger().info("[Audit] 插件 '" + u.name + "' 透過機器人向玩家 " + playerUuid + " 發送私訊" + fileNames);
+        int fileCount = files == null ? 0 : files.size();
+        plugin.getLogger().info(clre20.discordLink.config.ConsoleText.t(fileCount > 0 ? "audit-dm-files" : "audit-dm",
+                "plugin", u.name, "player", playerUuid, "files", fileCount));
 
         Optional<String> dcIdOpt = getDiscordId(null, playerUuid);
         if (dcIdOpt.isEmpty()) {
@@ -126,14 +127,14 @@ public final class DiscordBotServiceImpl implements DiscordBotService {
                     ch.sendMessage(msg).queue(
                             success -> future.complete(true),
                             error -> {
-                                plugin.getLogger().warning("[Audit] 插件 '" + u.name + "' 發送私訊失敗: " + error.getMessage());
+                                plugin.getLogger().warning(clre20.discordLink.config.ConsoleText.t("audit-dm-failed", "plugin", u.name, "reason", error.getMessage()));
                                 future.complete(false);
                             }
                     );
                 }, err -> future.complete(false));
             }, err -> future.complete(false));
         } catch (Exception e) {
-            plugin.getLogger().warning("[Audit] 插件 '" + u.name + "' 調用發送私訊拋出例外: " + e.getMessage());
+            plugin.getLogger().warning(clre20.discordLink.config.ConsoleText.t("audit-dm-error", "plugin", u.name, "reason", e.getMessage()));
             future.complete(false);
         }
         return future;
@@ -143,8 +144,9 @@ public final class DiscordBotServiceImpl implements DiscordBotService {
     public CompletableFuture<Boolean> sendChannelMessage(Plugin caller, String channelId, String text, MessageEmbed embed, List<FileUpload> files) {
         PluginUsage u = getUsage(caller);
         u.channel.incrementAndGet();
-        String fileNames = (files != null && !files.isEmpty()) ? " (附件數: " + files.size() + ")" : "";
-        plugin.getLogger().info("[Audit] 插件 '" + u.name + "' 透過機器人向頻道 " + channelId + " 發送訊息" + fileNames);
+        int fileCount = files == null ? 0 : files.size();
+        plugin.getLogger().info(clre20.discordLink.config.ConsoleText.t(fileCount > 0 ? "audit-channel-files" : "audit-channel",
+                "plugin", u.name, "channel", channelId, "files", fileCount));
 
         JDA jda = plugin.bot() != null ? plugin.bot().jda() : null;
         if (jda == null || !isBotReady()) {

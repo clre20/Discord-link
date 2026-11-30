@@ -55,6 +55,8 @@ public final class DiscordLink extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        clre20.discordLink.config.ConsoleText.init(this);
+        clre20.discordLink.data.SqlStore.setText(clre20.discordLink.config.ConsoleText::t);
         config = new PluginConfig(this);
         messages = new Messages(this);
         loadFiles();

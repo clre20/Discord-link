@@ -61,7 +61,7 @@ final class YamlFiles {
                 Files.copy(file.toPath(), broken.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException ignored) {
             }
-            plugin.getLogger().warning(name + " 格式錯誤，已備份為 " + broken.getName() + " 並改用預設值：" + e.getMessage());
+            plugin.getLogger().warning(ConsoleText.t("yaml-broken", "file", name, "backup", broken.getName(), "reason", e.getMessage()));
             user = new YamlConfiguration();
         }
 

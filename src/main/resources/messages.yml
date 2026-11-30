@@ -15,6 +15,7 @@ help:
   unbind: "<yellow>/{label} admin unbind <玩家|DiscordID> <gray>解除綁定"
   list: "<yellow>/{label} admin list [頁碼] <gray>綁定清單"
   bypass: "<yellow>/{label} bypass <add|remove|list> [玩家] <gray>免驗證名單"
+  status: "<yellow>/{label} status <gray>機器人與接口狀態"
   reload: "<yellow>/{label} reload <gray>重新載入"
 
 usage:
@@ -119,6 +120,15 @@ admin:
   list-empty: "<gray>目前沒有綁定資料。"
   page-invalid: "<red>頁碼要在 1～{pages} 之間。"
 
+status:
+  header: "<yellow>=== DiscordLink 機器人與接口狀態 ==="
+  bot-online: "<white>- 機器人狀態: <green>運行中 <gray>(Bot: <aqua>{bot}</aqua>, Ping: <yellow>{ping}ms</yellow>)"
+  bot-offline: "<white>- 機器人狀態: <red>未連線"
+  bindings: "<white>- 已綁定玩家總數: <green>{count}</green> 人"
+  plugins-header: "<yellow>=== 已連接與調用 Bot 接口的插件 ({count}) ==="
+  plugins-none: "<gray>目前尚無外部插件調用 DiscordLink 接口。"
+  plugin-line: "<white>- <aqua>{plugin}</aqua> <dark_gray>|</dark_gray> 私訊: {dm} <dark_gray>|</dark_gray> 頻道: {channel} <dark_gray>|</dark_gray> 查詢: {query}"
+
 reload:
   done: "<green>已重新載入。"
   discord-restart: "<yellow>Discord 設定已變更，正在重新連線…"
@@ -180,6 +190,19 @@ console:
   assets-failed: "無法準備物品展示圖片，Discord 物品展示改為只顯示文字：{reason}"
 
 # HTTP API 回應的 message 欄位
+  audit-dm: "[Audit] 插件 '{plugin}' 透過機器人私訊玩家 {player}"
+  audit-dm-files: "[Audit] 插件 '{plugin}' 透過機器人私訊玩家 {player}（附件 {files} 個）"
+  audit-dm-failed: "[Audit] 插件 '{plugin}' 私訊失敗：{reason}"
+  audit-dm-error: "[Audit] 插件 '{plugin}' 私訊時發生例外：{reason}"
+  audit-channel: "[Audit] 插件 '{plugin}' 透過機器人在頻道 {channel} 發送訊息"
+  audit-channel-files: "[Audit] 插件 '{plugin}' 透過機器人在頻道 {channel} 發送訊息（附件 {files} 個）"
+  yaml-broken: "{file} 格式錯誤，已備份為 {backup} 並改用預設值：{reason}"
+  db-migrate-start: "資料庫從 {from} 改成 {to}，正在升級舊資料庫（{source}）並搬移資料…"
+  db-migrate-open-failed: "無法開啟舊資料庫（{source}）：{reason}。請修正連線設定，或把 database.type 改回 {from}"
+  db-state-failed: "無法寫入 database-state.yml：{reason}"
+  db-migrate-skip: "新資料庫的 {table} 已有 {count} 筆資料，不搬移（避免重複）"
+  db-migrate-failed: "搬移 {table} 失敗：{reason}"
+  db-migrate-done: "已搬移 {table}：{count} 筆"
 http:
   unauthorized: "API 金鑰錯誤"
   disabled: "API 金鑰未設定"

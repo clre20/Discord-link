@@ -64,6 +64,7 @@ public final class Messages {
     public void load(Map<String, Object> legacy) {
         YamlFiles.Loaded loaded = YamlFiles.load(plugin, "messages.yml", "messages-version", this::upgrade);
         YamlConfiguration y = loaded.yaml();
+        ConsoleText.bind(y);
         if (!legacy.isEmpty()) {
             legacy.forEach(y::set);
             try {
