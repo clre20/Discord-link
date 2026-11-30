@@ -121,8 +121,9 @@ public final class DiscordLink extends JavaPlugin {
         players = new clre20.discordLink.data.PlayerIndex();
         var pm = getServer().getPluginManager();
         pm.registerEvents(players, this);
-        // 進過伺服器的玩家名單：伺服器啟動完成後在主執行緒讀一次
-        getServer().getScheduler().runTask(this, players::load);
+        // 進過伺服器的玩家名單：在線玩家在主執行緒讀，其餘在背景讀（玩家檔多時不卡主執行緒）
+        getServer().getScheduler().runTask(this, players::loadOnline);
+        getServer().getScheduler().runTaskAsynchronously(this, players::loadOffline);
         pm.registerEvents(menu, this);
         pm.registerEvents(showcase, this);
         pm.registerEvents(chat, this);

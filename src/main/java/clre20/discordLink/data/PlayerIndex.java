@@ -16,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 進過伺服器的玩家（UUID → 名稱）與目前在線的玩家，給 HTTP API 查詢「誰沒有綁定」。
- * 啟動時在主執行緒讀一次，之後只靠進出服事件更新；API 執行緒只讀記憶體，不呼叫 Bukkit。
+ * 啟動時：在線玩家在主執行緒讀，進過伺服器的玩家（可能很多）在背景執行緒讀；之後只靠進出服事件更新。
+ * API 執行緒只讀記憶體，不呼叫 Bukkit。
  * 只存 UUID 與名稱，不持有 Player 物件。
  */
 public final class PlayerIndex implements Listener {
@@ -25,17 +26,21 @@ public final class PlayerIndex implements Listener {
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     private volatile boolean loaded;
 
-    /** 主執行緒呼叫一次。 */
-    public void load() {
-        for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
-            String name = op.getName();
-            if (name != null && !name.isEmpty()) {
-                known.put(op.getUniqueId(), name);
-            }
-        }
+    /** 主執行緒呼叫一次：目前在線的玩家。 */
+    public void loadOnline() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             known.put(p.getUniqueId(), p.getName());
             online.add(p.getUniqueId());
+        }
+    }
+
+    /** 背景執行緒呼叫一次：所有進過伺服器的玩家（玩家檔多時要讀很久，不放主執行緒）。 */
+    public void loadOffline() {
+        for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
+            String name = op.getName();
+            if (name != null && !name.isEmpty()) {
+                known.putIfAbsent(op.getUniqueId(), name);
+            }
         }
         loaded = true;
     }
