@@ -147,7 +147,7 @@ public final class DiscordLink extends JavaPlugin {
         status.configure();
         startDiscord();
         if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/Discord-link-Minecraft-Plugin", getPluginMeta().getVersion(), "discordlink.version", null);
+            if (config().updateCheckOnStartup()) clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, clre20.discordLink.update.UpdateChecker.REPO, getPluginMeta().getVersion(), "discordlink.version", null);
         } else {
             updateNotifier.checkOnStartup();
         }
