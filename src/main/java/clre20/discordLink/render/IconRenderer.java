@@ -18,6 +18,7 @@ import java.util.Map;
 /**
  * 物品圖示：依原版的物品定義（items/*.json）與模型（models/*.json）畫出跟背包裡一樣的圖示。
  * 平面物品直接畫材質層；方塊類用簡單的正交投影畫出每個面。
+ * 箱子、界伏盒這類由程式畫的模型，用實體材質組出跟遊戲內一樣的立體外型；床等組合模型會畫出每個部分。
  * 結果依「模型 + 色調」快取（有上限）。只在繪圖執行緒使用。
  */
 final class IconRenderer {
@@ -27,7 +28,26 @@ final class IconRenderer {
     private static final int GRASS = 0x7CBD6B;
     private static final int FOLIAGE = 0x48B518;
 
-    private record Resolved(String model, int[] tints) {
+    /**
+     * @param entity 箱子、界伏盒用的實體材質（例如 entity/chest/normal），一般模型為 null
+     * @param shape  chest 或 shulker_box
+     * @param offset 組合模型中這個部分的位移（方塊單位）
+     * @param parts  組合模型的所有部分
+     */
+    private record Resolved(String model, int[] tints, String entity, String shape, double[] offset, List<Resolved> parts) {
+        Resolved(String model, int[] tints) {
+            this(model, tints, null, null, null, null);
+        }
+
+        Resolved withOffset(double[] o) {
+            return new Resolved(model, tints, entity, shape, o, parts);
+        }
+    }
+
+    private record Model(Map<String, String> textures, JsonArray elements, JsonObject gui, boolean generated) {
+    }
+
+    private record Piece(JsonArray elements, Map<String, String> textures, int[] tints, double[] offset) {
     }
 
     private record Face(double[][] screen, double depth, BufferedImage tex, double[] uv, int rotation, float shade, int tint) {
@@ -107,12 +127,38 @@ final class IconRenderer {
             }
             case "special" -> {
                 String base = str(node, "base");
-                return base == null ? null : new Resolved(strip(base), new int[0]);
+                if (base == null) {
+                    return null;
+                }
+                JsonObject sm = obj(node, "model");
+                String st = sm == null ? null : str(sm, "type");
+                st = st == null ? "" : strip(st);
+                String tex = sm == null ? null : str(sm, "texture");
+                if (st.equals("chest")) {
+                    return new Resolved(strip(base), new int[0], "entity/chest/" + (tex == null ? "normal" : strip(tex)), "chest", null, null);
+                }
+                if (st.equals("shulker_box")) {
+                    return new Resolved(strip(base), new int[0], "entity/shulker/" + (tex == null ? "shulker" : strip(tex)), "shulker_box", null, null);
+                }
+                return new Resolved(strip(base), new int[0]);
             }
             case "condition" -> {
                 return resolveNode(obj(node, "on_false"), depth + 1);
             }
             case "select", "range_dispatch" -> {
+                // 依顯示位置切換的物品（三叉戟、望遠鏡等）：取背包（gui）用的模型
+                String prop = str(node, "property");
+                JsonArray cases = node.has("cases") && node.get("cases").isJsonArray() ? node.getAsJsonArray("cases") : null;
+                if (prop != null && strip(prop).equals("display_context") && cases != null) {
+                    for (JsonElement c : cases) {
+                        if (c.isJsonObject() && whenHas(c.getAsJsonObject().get("when"), "gui")) {
+                            Resolved r = resolveNode(obj(c.getAsJsonObject(), "model"), depth + 1);
+                            if (r != null) {
+                                return r;
+                            }
+                        }
+                    }
+                }
                 JsonObject fb = obj(node, "fallback");
                 if (fb != null) {
                     return resolveNode(fb, depth + 1);
@@ -124,13 +170,48 @@ final class IconRenderer {
                 return null;
             }
             case "composite" -> {
+                // 床等由多個模型組成：每個部分依 transformation 的位移畫出來
                 JsonArray models = node.getAsJsonArray("models");
-                return models == null || models.isEmpty() ? null : resolveNode(models.get(0).getAsJsonObject(), depth + 1);
+                if (models == null || models.isEmpty()) {
+                    return null;
+                }
+                List<Resolved> parts = new ArrayList<>();
+                for (JsonElement me : models) {
+                    if (!me.isJsonObject() || parts.size() >= 8) {
+                        continue;
+                    }
+                    Resolved p = resolveNode(me.getAsJsonObject(), depth + 1);
+                    if (p != null) {
+                        parts.add(p.withOffset(vec(obj(me.getAsJsonObject(), "transformation"), "translation", 0, 0, 0)));
+                    }
+                }
+                if (parts.isEmpty()) {
+                    return null;
+                }
+                Resolved first = parts.get(0);
+                return new Resolved(first.model(), first.tints(), first.entity(), first.shape(), null, parts.size() > 1 ? parts : null);
             }
             default -> {
                 return null;
             }
         }
+    }
+
+    private static boolean whenHas(JsonElement when, String value) {
+        if (when == null) {
+            return false;
+        }
+        if (when.isJsonPrimitive()) {
+            return value.equals(when.getAsString());
+        }
+        if (when.isJsonArray()) {
+            for (JsonElement e : when.getAsJsonArray()) {
+                if (e.isJsonPrimitive() && value.equals(e.getAsString())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static int[] tints(JsonArray arr) {
@@ -163,12 +244,19 @@ final class IconRenderer {
                     + "\"south\":{\"texture\":\"#particle\"},\"east\":{\"texture\":\"#particle\"},"
                     + "\"west\":{\"texture\":\"#particle\"},\"down\":{\"texture\":\"#particle\"}}}]").getAsJsonArray();
 
-    private BufferedImage renderModel(Resolved r, int size, boolean cubeFallback) {
+    /** 箱子：底座、蓋子、鎖扣（材質 entity/chest/*.png）。 */
+    private static final JsonArray CHEST = com.google.gson.JsonParser.parseString("[{\"from\":[1,0,1],\"to\":[15,10,15],\"faces\":{\"up\":{\"texture\":\"#entity\",\"uv\":[7,4.75,10.5,8.25]},\"down\":{\"texture\":\"#entity\",\"uv\":[3.5,4.75,7,8.25]},\"north\":{\"texture\":\"#entity\",\"uv\":[3.5,10.75,7,8.25]},\"south\":{\"texture\":\"#entity\",\"uv\":[10.5,10.75,14,8.25]},\"west\":{\"texture\":\"#entity\",\"uv\":[0,10.75,3.5,8.25]},\"east\":{\"texture\":\"#entity\",\"uv\":[7,10.75,10.5,8.25]}}},{\"from\":[1,9,1],\"to\":[15,14,15],\"faces\":{\"up\":{\"texture\":\"#entity\",\"uv\":[7,0,10.5,3.5]},\"down\":{\"texture\":\"#entity\",\"uv\":[3.5,0,7,3.5]},\"north\":{\"texture\":\"#entity\",\"uv\":[3.5,4.75,7,3.5]},\"south\":{\"texture\":\"#entity\",\"uv\":[10.5,4.75,14,3.5]},\"west\":{\"texture\":\"#entity\",\"uv\":[0,4.75,3.5,3.5]},\"east\":{\"texture\":\"#entity\",\"uv\":[7,4.75,10.5,3.5]}}},{\"from\":[7,7,15],\"to\":[9,11,16],\"faces\":{\"up\":{\"texture\":\"#entity\",\"uv\":[0.75,0,1.25,0.25]},\"down\":{\"texture\":\"#entity\",\"uv\":[0.25,0,0.75,0.25]},\"north\":{\"texture\":\"#entity\",\"uv\":[0.25,1.25,0.75,0.25]},\"south\":{\"texture\":\"#entity\",\"uv\":[1,1.25,1.5,0.25]},\"west\":{\"texture\":\"#entity\",\"uv\":[0,1.25,0.25,0.25]},\"east\":{\"texture\":\"#entity\",\"uv\":[0.75,1.25,1,0.25]}}}]").getAsJsonArray();
+
+    /** 界伏盒：底座、蓋子（材質 entity/shulker/*.png）。 */
+    private static final JsonArray SHULKER_BOX = com.google.gson.JsonParser.parseString("[{\"from\":[0,0,0],\"to\":[16,8,16],\"faces\":{\"up\":{\"texture\":\"#entity\",\"uv\":[4,7,8,11]},\"down\":{\"texture\":\"#entity\",\"uv\":[8,7,12,11]},\"north\":{\"texture\":\"#entity\",\"uv\":[4,11,8,13]},\"south\":{\"texture\":\"#entity\",\"uv\":[12,11,16,13]},\"west\":{\"texture\":\"#entity\",\"uv\":[0,11,4,13]},\"east\":{\"texture\":\"#entity\",\"uv\":[8,11,12,13]}}},{\"from\":[0,4,0],\"to\":[16,16,16],\"faces\":{\"up\":{\"texture\":\"#entity\",\"uv\":[4,0,8,4]},\"down\":{\"texture\":\"#entity\",\"uv\":[8,0,12,4]},\"north\":{\"texture\":\"#entity\",\"uv\":[4,4,8,7]},\"south\":{\"texture\":\"#entity\",\"uv\":[12,4,16,7]},\"west\":{\"texture\":\"#entity\",\"uv\":[0,4,4,7]},\"east\":{\"texture\":\"#entity\",\"uv\":[8,4,12,7]}}}]").getAsJsonArray();
+
+    /** 沿著 parent 讀模型：材質、元素、介面顯示設定。 */
+    private Model load(String model) {
         Map<String, String> textures = new HashMap<>();
         JsonArray elements = null;
         JsonObject gui = null;
         boolean generated = false;
-        String path = r.model();
+        String path = model;
         for (int i = 0; i < MAX_PARENTS && path != null; i++) {
             if (path.equals("builtin/generated")) {
                 generated = true;
@@ -199,6 +287,36 @@ final class IconRenderer {
             String parent = str(m, "parent");
             path = parent == null ? null : strip(parent);
         }
+        return new Model(textures, elements, gui, generated);
+    }
+
+    private BufferedImage renderModel(Resolved r, int size, boolean cubeFallback) {
+        if (r.parts() != null) {
+            List<Piece> pieces = new ArrayList<>();
+            JsonObject gui = null;
+            for (Resolved p : r.parts()) {
+                Model m = load(p.model());
+                if (m.elements() == null || m.generated()) {
+                    continue;
+                }
+                if (gui == null) {
+                    gui = m.gui();
+                }
+                pieces.add(new Piece(m.elements(), m.textures(), p.tints(), p.offset()));
+            }
+            if (!pieces.isEmpty()) {
+                return renderPieces(pieces, gui, size);
+            }
+        }
+        if (r.entity() != null && assets.texture(r.entity()) != null) {
+            JsonArray shape = "chest".equals(r.shape()) ? CHEST : SHULKER_BOX;
+            return renderPieces(List.of(new Piece(shape, Map.of("entity", r.entity()), new int[0], null)), load(r.model()).gui(), size);
+        }
+        Model model = load(r.model());
+        Map<String, String> textures = model.textures();
+        JsonArray elements = model.elements();
+        JsonObject gui = model.gui();
+        boolean generated = model.generated();
 
         if (generated || elements == null) {
             List<BufferedImage> layers = new ArrayList<>();
@@ -246,61 +364,75 @@ final class IconRenderer {
 
     private BufferedImage renderElements(JsonArray elements, Map<String, String> textures, JsonObject gui,
                                          int[] tints, int size) {
+        return renderPieces(List.of(new Piece(elements, textures, tints, null)), gui, size);
+    }
+
+    private BufferedImage renderPieces(List<Piece> pieces, JsonObject gui, int size) {
         double[] rot = vec(gui, "rotation", 30, 225, 0);
         double[] tr = vec(gui, "translation", 0, 0, 0);
         double[] sc = vec(gui, "scale", 0.625, 0.625, 0.625);
 
         List<Face> faces = new ArrayList<>();
-        for (JsonElement ee : elements) {
-            JsonObject el = ee.getAsJsonObject();
-            double[] from = vec(el, "from", 0, 0, 0);
-            double[] to = vec(el, "to", 16, 16, 16);
-            JsonObject er = obj(el, "rotation");
-            JsonObject fs = obj(el, "faces");
-            if (fs == null) {
-                continue;
-            }
-            for (Map.Entry<String, JsonElement> fe : fs.entrySet()) {
-                String dir = fe.getKey();
-                JsonObject f = fe.getValue().getAsJsonObject();
-                String texRef = str(f, "texture");
-                if (texRef == null) {
+        for (Piece piece : pieces) {
+            Map<String, String> textures = piece.textures();
+            int[] tints = piece.tints();
+            double[] off = piece.offset();
+            for (JsonElement ee : piece.elements()) {
+                JsonObject el = ee.getAsJsonObject();
+                double[] from = vec(el, "from", 0, 0, 0);
+                double[] to = vec(el, "to", 16, 16, 16);
+                JsonObject er = obj(el, "rotation");
+                JsonObject fs = obj(el, "faces");
+                if (fs == null) {
                     continue;
                 }
-                String resolved = texRef.startsWith("#") ? resolveTexture(textures, texRef.substring(1)) : texRef;
-                BufferedImage tex = resolved == null ? null : assets.texture(resolved);
-                if (tex == null) {
-                    continue;
-                }
-                double[][] corners = corners(dir, from, to);
-                if (corners == null) {
-                    continue;
-                }
-                double[] normal = normal(dir);
-                if (er != null) {
-                    for (int i = 0; i < 4; i++) {
-                        corners[i] = elementRotate(corners[i], er);
+                for (Map.Entry<String, JsonElement> fe : fs.entrySet()) {
+                    String dir = fe.getKey();
+                    JsonObject f = fe.getValue().getAsJsonObject();
+                    String texRef = str(f, "texture");
+                    if (texRef == null) {
+                        continue;
                     }
-                    normal = elementRotateDir(normal, er);
+                    String resolved = texRef.startsWith("#") ? resolveTexture(textures, texRef.substring(1)) : texRef;
+                    BufferedImage tex = resolved == null ? null : assets.texture(resolved);
+                    if (tex == null) {
+                        continue;
+                    }
+                    double[][] corners = corners(dir, from, to);
+                    if (corners == null) {
+                        continue;
+                    }
+                    double[] normal = normal(dir);
+                    if (er != null) {
+                        for (int i = 0; i < 4; i++) {
+                            corners[i] = elementRotate(corners[i], er);
+                        }
+                        normal = elementRotateDir(normal, er);
+                    }
+                    if (off != null) {
+                        for (int i = 0; i < 4; i++) {
+                            corners[i] = new double[]{corners[i][0] + off[0] * 16, corners[i][1] + off[1] * 16, corners[i][2] + off[2] * 16};
+                        }
+                    }
+                    double[][] screen = new double[4][];
+                    double depth = 0;
+                    for (int i = 0; i < 4; i++) {
+                        double[] p = display(corners[i], rot, tr, sc);
+                        screen[i] = new double[]{size / 2.0 + p[0] * size / 16.0, size / 2.0 - p[1] * size / 16.0};
+                        depth += p[2];
+                    }
+                    double[] n = rotate(normal, rot);
+                    if (n[2] < -1e-4) {
+                        continue; // 背面
+                    }
+                    float shade = n[1] > 0.5 ? 1f : n[1] < -0.5 ? 0.5f : n[0] < 0 ? 0.8f : 0.6f;
+                    int tintIndex = f.has("tintindex") ? f.get("tintindex").getAsInt() : -1;
+                    int tint = tintIndex < 0 ? 0xFFFFFF
+                            : tintIndex < tints.length ? tints[tintIndex] : (resolved.contains("leaves") ? FOLIAGE : GRASS);
+                    double[] uv = f.has("uv") ? toArray(f.getAsJsonArray("uv")) : defaultUv(dir, from, to);
+                    int uvRot = f.has("rotation") ? f.get("rotation").getAsInt() : 0;
+                    faces.add(new Face(screen, depth / 4, tex, uv, uvRot, shade, tint));
                 }
-                double[][] screen = new double[4][];
-                double depth = 0;
-                for (int i = 0; i < 4; i++) {
-                    double[] p = display(corners[i], rot, tr, sc);
-                    screen[i] = new double[]{size / 2.0 + p[0] * size / 16.0, size / 2.0 - p[1] * size / 16.0};
-                    depth += p[2];
-                }
-                double[] n = rotate(normal, rot);
-                if (n[2] < -1e-4) {
-                    continue; // 背面
-                }
-                float shade = n[1] > 0.5 ? 1f : n[1] < -0.5 ? 0.5f : n[0] < 0 ? 0.8f : 0.6f;
-                int tintIndex = f.has("tintindex") ? f.get("tintindex").getAsInt() : -1;
-                int tint = tintIndex < 0 ? 0xFFFFFF
-                        : tintIndex < tints.length ? tints[tintIndex] : (resolved.contains("leaves") ? FOLIAGE : GRASS);
-                double[] uv = f.has("uv") ? toArray(f.getAsJsonArray("uv")) : defaultUv(dir, from, to);
-                int uvRot = f.has("rotation") ? f.get("rotation").getAsInt() : 0;
-                faces.add(new Face(screen, depth / 4, tex, uv, uvRot, shade, tint));
             }
         }
         faces.sort((a, b) -> Double.compare(a.depth, b.depth));
