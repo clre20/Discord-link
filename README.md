@@ -32,7 +32,7 @@ DiscordLink 是 Paper 伺服器用的一站式 Discord 整合插件：帳號綁�
   * 每次外部插件發送訊息時，後台都會記錄 `[Audit]` 日誌，寫明來源插件與對象。
   * `/dclink status` 顯示機器人狀態、Gateway 延遲、綁定人數，以及正在使用 API 的插件與呼叫次數。
 * **HTTP API（需要 HttpHub）**：透過 HttpHub 提供 `/discordlink/api/query`，讓網站或外部程式查詢綁定資料（需要金鑰）。
-* **資料庫**：預設 SQLite，可以改用 MySQL（`database.type`）；換類型後啟動時會先升級舊資料庫，再自動把綁定與免驗證名單搬過去。
+* **資料庫**：預設 SQLite，可以改用 MySQL（`database.type`）；換類型後啟動時會先升級舊資料庫，再自動把綁定與免驗證名單搬過去。MySQL 連線每 30 秒最多確認一次；寫入失敗後下一次存取會立即重新確認並重連。
 
 ## 支援環境
 
@@ -215,7 +215,7 @@ Other plugins (such as AetherMart and Cmail) can share the same bot connection t
   * Every message sent by another plugin is logged in the console as `[Audit]`, with the source plugin and target.
   * `/dclink status` shows the bot's state, gateway ping, link count, and the plugins using the API with their call counts.
 * **HTTP API (needs HttpHub)**: HttpHub serves `/discordlink/api/query` so websites and external tools can look up links (a key is required).
-* **Database**: SQLite by default, or MySQL (`database.type`); after switching types, the old database is upgraded on start and links and the bypass list are copied over.
+* **Database**: SQLite by default, or MySQL (`database.type`); after switching types, the old database is upgraded on start and links and the bypass list are copied over. The MySQL connection is checked at most every 30 seconds; after a failed write, the next access checks it again and reconnects right away.
 
 ## Requirements
 
