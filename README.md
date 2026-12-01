@@ -17,7 +17,7 @@ DiscordLink 是 Paper 伺服器用的一站式 Discord 整合插件：帳號綁�
   * Discord 的網址、圖片、影片、檔案、貼圖在遊戲內變成可點擊的 `[連結]`、`[圖片]` 等標籤。
   * Discord 訊息在遊戲內顯示為 `[Discord] [最高身分組] 名稱 >> 訊息`（身分組套用 Discord 顏色）。
   * 所有訊息都不會觸發 `@everyone` 或 `@here`；被禁言插件取消的發言不會轉送。
-* **控制台頻道**：後台訊息合併分批送到 Discord（自動遮蔽 IP 與 Token）；指定身分組可以在頻道輸入指令，但只能執行白名單（`console.command-allowlist`，預設只有 `list`、`tps`、`mspt`）裡的指令，黑名單再擋一次。
+* **控制台頻道**：後台訊息合併分批送到 Discord（自動遮蔽 IP 與 Token）；指定身分組可以在頻道輸入指令，但只能執行白名單（`console.command-allowlist`，預設是空的，要自己列出允許的指令，例如 `list`、`tps`）裡的指令，黑名單再擋一次。
 * **伺服器事件通知**：開服、關服、加入、離開、首次加入、死亡、成就（附原版圖示，含 [CustomMilestone](https://github.com/clre20/CustomMilestone) 的自訂成就）；每一種都可以分別開關、分別指定頻道。
 * **機器人狀態**：機器人狀態顯示線上人數，也可以在聊天頻道主題顯示人數與 TPS。
 * **線上玩家清單**：在聊天頻道輸入 `playerlist` 或使用斜線指令 `/playerlist`，回覆與遊戲內 Tab 清單相同的渲染圖片（頭像、延遲、前後綴）；預設不刪除（`chat.playerlist-delete-seconds` 可設定秒數）。
@@ -200,7 +200,7 @@ Other plugins (such as AetherMart and Cmail) can share the same bot connection t
   * Links, images, videos, files and stickers from Discord become clickable tags such as `[Link]` and `[Image]` in game.
   * Discord messages show in game as `[Discord] [top role] name >> message` (the role uses its Discord colour).
   * Nothing ever pings `@everyone` or `@here`; messages cancelled by mute plugins aren't forwarded.
-* **Console channel**: console output is batched to Discord (IPs and tokens masked); chosen roles can run commands in the channel, but only those on the allowlist (`console.command-allowlist`, by default just `list`, `tps` and `mspt`), with a blacklist as a second check.
+* **Console channel**: console output is batched to Discord (IPs and tokens masked); chosen roles can run commands in the channel, but only those on the allowlist (`console.command-allowlist`, empty by default; list the commands you allow, e.g. `list`, `tps`), with a blacklist as a second check.
 * **Event notices**: server start, stop, join, quit, first join, death and advancements (with the vanilla icon, including [CustomMilestone](https://github.com/clre20/CustomMilestone) custom advancements); each can be toggled and sent to its own channel.
 * **Bot status**: the bot's status shows the player count, and the chat channel topic can show the player count and TPS.
 * **Online player list**: type `playerlist` in the chat channel or use the `/playerlist` slash command to get an image matching the in-game Tab list (heads, ping, prefixes and suffixes); not deleted by default (`chat.playerlist-delete-seconds` sets a delay).
