@@ -184,6 +184,7 @@ console:
   webhook-failed: "無法建立 Webhook（機器人需要「管理 Webhook」權限），改用機器人發送：{reason}"
   console-command: "Discord 使用者 {user}（{id}）執行指令：{command}"
   console-command-blocked: "Discord 使用者 {user}（{id}）嘗試執行被禁止的指令：{command}"
+  console-command-not-allowed: "Discord 使用者 {user}（{id}）嘗試執行不在白名單裡的指令：{command}"
   role-failed: "無法設定 Discord 身分組或暱稱：{reason}"
   assets-downloading: "正在背景下載原版材質（第一次約 4.5 MB），完成前 Discord 物品展示只會顯示文字…"
   assets-ready: "物品展示圖片已就緒（Minecraft {version}）。"
@@ -336,4 +337,5 @@ discord:
   # 控制台指令的反應
   console:
     blocked: "⛔ 這個指令不能從 Discord 執行。"
+    not-allowed: "⛔ 這個指令不在允許清單（console.command-allowlist）裡。"
     no-permission: "⛔ 你沒有執行後台指令的權限。"

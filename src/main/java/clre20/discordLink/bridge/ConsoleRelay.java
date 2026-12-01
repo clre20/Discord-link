@@ -217,6 +217,11 @@ public final class ConsoleRelay extends ListenerAdapter {
         }
         String user = event.getAuthor().getName();
         String id = event.getAuthor().getId();
+        if (!permitted(command, config.consoleAllowlist())) {
+            plugin.getLogger().warning(plugin.messages().console("console-command-not-allowed", "user", user, "id", id, "command", command));
+            m.reply(plugin.messages().discord("console.not-allowed")).queue(ok -> { }, err -> { });
+            return;
+        }
         if (blocked(command, config.consoleBlacklist())) {
             plugin.getLogger().warning(plugin.messages().console("console-command-blocked", "user", user, "id", id, "command", command));
             m.reply(plugin.messages().discord("console.blocked")).queue(ok -> { }, err -> { });
@@ -243,6 +248,24 @@ public final class ConsoleRelay extends ListenerAdapter {
         }
         for (Role r : member.getRoles()) {
             if (roles.contains(r.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 白名單比對：指令要完全等於某一項，或以「某一項＋空白」開頭（例如 {@code list}、{@code say}）。
+     * 不會去掉命名空間，{@code essentials:list} 要另外列出；清單有 {@code *} 時全部允許（仍套用黑名單）。
+     */
+    static boolean permitted(String command, List<String> allowlist) {
+        String cmd = command.trim().toLowerCase(Locale.ROOT);
+        if (cmd.startsWith("/")) {
+            cmd = cmd.substring(1);
+        }
+        cmd = cmd.replaceAll("\\s+", " ");
+        for (String a : allowlist) {
+            if (a.equals("*") || cmd.equals(a) || cmd.startsWith(a + " ")) {
                 return true;
             }
         }

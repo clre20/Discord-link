@@ -64,6 +64,7 @@ public final class PluginConfig {
     private volatile boolean consoleAllowCommands = true;
     private volatile List<String> consoleCommandRoles = List.of();
     private volatile List<String> consoleBlacklist = List.of();
+    private volatile List<String> consoleAllowlist = List.of();
 
     /** 通知種類（config.yml notifications 底下的鍵）。 */
     public static final List<String> NOTIFY_TYPES = List.of(
@@ -210,6 +211,17 @@ public final class PluginConfig {
             }
         }
         consoleBlacklist = List.copyOf(black);
+        List<String> allow = new ArrayList<>();
+        for (String a : c.getStringList("console.command-allowlist")) {
+            String v = trim(a).toLowerCase(Locale.ROOT);
+            if (v.startsWith("/")) {
+                v = v.substring(1);
+            }
+            if (!v.isEmpty()) {
+                allow.add(v);
+            }
+        }
+        consoleAllowlist = List.copyOf(allow);
 
         Map<String, Notify> n = new HashMap<>();
         for (String type : NOTIFY_TYPES) {
@@ -374,6 +386,7 @@ public final class PluginConfig {
     public boolean consoleAllowCommands() { return consoleAllowCommands; }
     public List<String> consoleCommandRoles() { return consoleCommandRoles; }
     public List<String> consoleBlacklist() { return consoleBlacklist; }
+    public List<String> consoleAllowlist() { return consoleAllowlist; }
 
     /** 通知設定；頻道已套用「留空 = 聊天頻道」，都沒有時為空字串。 */
     public Notify notify(String type) {
