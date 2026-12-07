@@ -249,7 +249,7 @@ public final class ChatBridge extends ListenerAdapter implements Listener {
                 files.add(FileUpload.fromData(c.inventory(data.inventoryTitle(), data.inventory(), 6), "inventory.png"));
                 embeds.add(new EmbedBuilder()
                         .setAuthor(cut(msg.discord("showcase.inventory-author", "player", name), MessageEmbed.AUTHOR_MAX_LENGTH))
-                        .setColor(msg.discordColor("showcase.inventory", java.awt.Color.LIGHT_GRAY))
+                        .setColor(msg.discordHex("showcase.inventory-color", new java.awt.Color(0xAAAAAA)))
                         .setImage("attachment://inventory.png")
                         .build());
             }
@@ -257,7 +257,7 @@ public final class ChatBridge extends ListenerAdapter implements Listener {
                 files.add(FileUpload.fromData(c.inventory(data.enderTitle(), data.ender(), 3), "ender.png"));
                 embeds.add(new EmbedBuilder()
                         .setAuthor(cut(msg.discord("showcase.ender-author", "player", name), MessageEmbed.AUTHOR_MAX_LENGTH))
-                        .setColor(msg.discordColor("showcase.ender", java.awt.Color.MAGENTA))
+                        .setColor(msg.discordHex("showcase.ender-color", new java.awt.Color(0xAA00AA)))
                         .setImage("attachment://ender.png")
                         .build());
             }
@@ -500,11 +500,13 @@ public final class ChatBridge extends ListenerAdapter implements Listener {
             send.accept(data.text(), recent);
             return;
         }
-        if (c == null || data.rows().isEmpty() || !plugin.render().submit(() -> {
+        if (c == null || !plugin.render().submit(() -> {
             byte[] png = null;
             try {
                 ImageComposer cc = plugin.render().composer();
-                png = cc == null ? null : cc.playerList(data.title(), data.rows());
+                png = cc == null ? null : cc.playerList(data.title(), data.rows(),
+                        plugin.messages().component("discord.playerlist.image-empty"),
+                        plugin.config().playerlistImageWidth(), plugin.config().playerlistImageMinRows());
             } catch (Exception | LinkageError e) {
                 png = null;
             }

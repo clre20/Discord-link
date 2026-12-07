@@ -119,6 +119,16 @@ public final class Messages {
         return Text.plainReplace(raw("discord." + key), vars);
     }
 
+    /** discord.&lt;key&gt; 的顏色（#RRGGBB），格式錯誤或沒設定時用 fallback。 */
+    public Color discordHex(String key, Color fallback) {
+        String hex = raw("discord." + key);
+        try {
+            return Color.decode(hex.trim());
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
     public Color discordColor(String card, Color fallback) {
         String hex = raw("discord." + card + ".color");
         try {

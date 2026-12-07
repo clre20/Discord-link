@@ -47,7 +47,11 @@ final class IconRenderer {
     private record Model(Map<String, String> textures, JsonArray elements, JsonObject gui, boolean generated) {
     }
 
-    private record Piece(JsonArray elements, Map<String, String> textures, int[] tints, double[] offset) {
+    private record Piece(JsonArray elements, Map<String, String> textures, int[] tints, double[] offset, BufferedImage direct) {
+
+        Piece(JsonArray elements, Map<String, String> textures, int[] tints, double[] offset) {
+            this(elements, textures, tints, offset, null);
+        }
     }
 
     private record Face(double[][] screen, double depth, BufferedImage tex, double[] uv, int rotation, float shade, int tint) {
@@ -71,14 +75,22 @@ final class IconRenderer {
      * @return 圖示；找不到模型時回傳 null
      */
     BufferedImage icon(String itemId, int size) {
-        String key = itemId + "@" + size;
+        return icon(itemId, size, Map.of());
+    }
+
+    /**
+     * @param colors 物品實際的顏色，鍵為物品定義 tints 的類型（dye、potion、firework）；沒有的用物品定義的預設色
+     */
+    BufferedImage icon(String itemId, int size, Map<String, Integer> colors) {
+        Map<String, Integer> c = colors == null ? Map.of() : colors;
+        String key = itemId + "@" + size + (c.isEmpty() ? "" : c.toString());
         BufferedImage cached = cache.get(key);
         if (cached != null) {
             return cached;
         }
         BufferedImage img = null;
         try {
-            Resolved r = resolveItem(itemId);
+            Resolved r = resolveItem(itemId, c);
             if (r != null) {
                 img = renderModel(r, size, itemId.endsWith("shulker_box") || itemId.endsWith("chest"));
             }
@@ -93,13 +105,13 @@ final class IconRenderer {
 
     // ---------- 物品定義 ----------
 
-    private Resolved resolveItem(String itemId) {
+    private Resolved resolveItem(String itemId, Map<String, Integer> colors) {
         if (!itemId.matches("[a-z0-9_./-]{1,128}") || itemId.contains("..")) {
             return null;
         }
         JsonObject def = assets.json("assets/minecraft/items/" + itemId + ".json");
         if (def != null && def.has("model")) {
-            Resolved r = resolveNode(def.getAsJsonObject("model"), 0);
+            Resolved r = resolveNode(def.getAsJsonObject("model"), 0, colors);
             if (r != null) {
                 return r;
             }
@@ -111,7 +123,7 @@ final class IconRenderer {
         return null;
     }
 
-    private Resolved resolveNode(JsonObject node, int depth) {
+    private Resolved resolveNode(JsonObject node, int depth, Map<String, Integer> colors) {
         if (node == null || depth > 8) {
             return null;
         }
@@ -123,7 +135,7 @@ final class IconRenderer {
         switch (type) {
             case "model" -> {
                 String m = str(node, "model");
-                return m == null ? null : new Resolved(strip(m), tints(node.getAsJsonArray("tints")));
+                return m == null ? null : new Resolved(strip(m), tints(node.getAsJsonArray("tints"), colors));
             }
             case "special" -> {
                 String base = str(node, "base");
@@ -140,10 +152,33 @@ final class IconRenderer {
                 if (st.equals("shulker_box")) {
                     return new Resolved(strip(base), new int[0], "entity/shulker/" + (tex == null ? "shulker" : strip(tex)), "shulker_box", null, null);
                 }
+                if (st.equals("player_head")) {
+                    return new Resolved(strip(base), new int[0], "entity/player/wide/steve", "head:player", null, null);
+                }
+                if (st.equals("head")) {
+                    String kind = sm == null ? null : str(sm, "kind");
+                    String headTex = kind == null ? null : switch (kind) {
+                        case "skeleton" -> "entity/skeleton/skeleton";
+                        case "wither_skeleton" -> "entity/skeleton/wither_skeleton";
+                        case "zombie" -> "entity/zombie/zombie";
+                        case "creeper" -> "entity/creeper/creeper";
+                        case "piglin" -> "entity/piglin/piglin";
+                        case "dragon" -> "entity/enderdragon/dragon";
+                        default -> null;
+                    };
+                    if (headTex != null) {
+                        return new Resolved(strip(base), new int[0], headTex, "head:" + kind, null, null);
+                    }
+                }
                 return new Resolved(strip(base), new int[0]);
             }
             case "condition" -> {
-                return resolveNode(obj(node, "on_false"), depth + 1);
+                // 有染色的物品（例如狼鎧）用染色的模型
+                String prop = str(node, "property");
+                String comp = str(node, "component");
+                boolean dyed = prop != null && strip(prop).equals("has_component") && comp != null
+                        && strip(comp).equals("dyed_color") && colors.containsKey("dye");
+                return resolveNode(obj(node, dyed ? "on_true" : "on_false"), depth + 1, colors);
             }
             case "select", "range_dispatch" -> {
                 // 依顯示位置切換的物品（三叉戟、望遠鏡等）：取背包（gui）用的模型
@@ -152,7 +187,7 @@ final class IconRenderer {
                 if (prop != null && strip(prop).equals("display_context") && cases != null) {
                     for (JsonElement c : cases) {
                         if (c.isJsonObject() && whenHas(c.getAsJsonObject().get("when"), "gui")) {
-                            Resolved r = resolveNode(obj(c.getAsJsonObject(), "model"), depth + 1);
+                            Resolved r = resolveNode(obj(c.getAsJsonObject(), "model"), depth + 1, colors);
                             if (r != null) {
                                 return r;
                             }
@@ -161,11 +196,11 @@ final class IconRenderer {
                 }
                 JsonObject fb = obj(node, "fallback");
                 if (fb != null) {
-                    return resolveNode(fb, depth + 1);
+                    return resolveNode(fb, depth + 1, colors);
                 }
                 JsonArray list = node.has("cases") ? node.getAsJsonArray("cases") : node.getAsJsonArray("entries");
                 if (list != null && !list.isEmpty()) {
-                    return resolveNode(obj(list.get(0).getAsJsonObject(), "model"), depth + 1);
+                    return resolveNode(obj(list.get(0).getAsJsonObject(), "model"), depth + 1, colors);
                 }
                 return null;
             }
@@ -180,7 +215,7 @@ final class IconRenderer {
                     if (!me.isJsonObject() || parts.size() >= 8) {
                         continue;
                     }
-                    Resolved p = resolveNode(me.getAsJsonObject(), depth + 1);
+                    Resolved p = resolveNode(me.getAsJsonObject(), depth + 1, colors);
                     if (p != null) {
                         parts.add(p.withOffset(vec(obj(me.getAsJsonObject(), "transformation"), "translation", 0, 0, 0)));
                     }
@@ -214,7 +249,7 @@ final class IconRenderer {
         return false;
     }
 
-    private static int[] tints(JsonArray arr) {
+    private static int[] tints(JsonArray arr, Map<String, Integer> colors) {
         if (arr == null) {
             return new int[0];
         }
@@ -222,7 +257,10 @@ final class IconRenderer {
         for (int i = 0; i < arr.size(); i++) {
             JsonObject t = arr.get(i).getAsJsonObject();
             String type = String.valueOf(str(t, "type")).replace("minecraft:", "");
-            if (t.has("value")) {
+            Integer actual = colors.get(type);
+            if (actual != null) {
+                out[i] = actual & 0xFFFFFF;
+            } else if (t.has("value")) {
                 out[i] = t.get("value").getAsInt() & 0xFFFFFF;
             } else if (t.has("default")) {
                 out[i] = t.get("default").getAsInt() & 0xFFFFFF;
@@ -308,6 +346,12 @@ final class IconRenderer {
                 return renderPieces(pieces, gui, size);
             }
         }
+        if (r.shape() != null && r.shape().startsWith("head:") && r.entity() != null) {
+            BufferedImage t = assets.texture(r.entity());
+            if (t != null) {
+                return head(r.shape().substring(5), t, load(r.model()).gui(), size);
+            }
+        }
         if (r.entity() != null && assets.texture(r.entity()) != null) {
             JsonArray shape = "chest".equals(r.shape()) ? CHEST : SHULKER_BOX;
             return renderPieces(List.of(new Piece(shape, Map.of("entity", r.entity()), new int[0], null)), load(r.model()).gui(), size);
@@ -354,6 +398,36 @@ final class IconRenderer {
         return renderElements(elements, textures, gui, r.tints(), size);
     }
 
+    // ---------- 頭顱 ----------
+
+    /**
+     * 玩家頭顱：用皮膚畫成背包裡看到的立體頭顱（含帽子層）。
+     *
+     * @param skin 64×64 或 64×32 的皮膚
+     */
+    BufferedImage playerHead(BufferedImage skin, int size) {
+        return head("player", skin, load("item/template_skull").gui(), size);
+    }
+
+    private BufferedImage head(String kind, BufferedImage tex, JsonObject gui, int size) {
+        if (tex == null || tex.getWidth() < 64 || tex.getHeight() < 16) {
+            return null;
+        }
+        JsonArray shape = HeadModels.of(kind, tex.getWidth(), tex.getHeight());
+        if (shape == null) {
+            return null;
+        }
+        BufferedImage src = tex;
+        if (kind.equals("player")) {
+            // 皮膚只留頭與帽子的部分（上面 16 列），邊緣取樣時不會沾到身體的顏色
+            src = new BufferedImage(tex.getWidth(), tex.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = src.createGraphics();
+            g.drawImage(tex, 0, 0, tex.getWidth(), 16, 0, 0, tex.getWidth(), 16, null);
+            g.dispose();
+        }
+        return renderPieces(List.of(new Piece(shape, Map.of("entity", "skin"), new int[0], null, src)), gui, size);
+    }
+
     private static String resolveTexture(Map<String, String> textures, String key) {
         String v = textures.get(key);
         for (int i = 0; i < 8 && v != null && v.startsWith("#"); i++) {
@@ -394,7 +468,8 @@ final class IconRenderer {
                         continue;
                     }
                     String resolved = texRef.startsWith("#") ? resolveTexture(textures, texRef.substring(1)) : texRef;
-                    BufferedImage tex = resolved == null ? null : assets.texture(resolved);
+                    BufferedImage tex = piece.direct() != null ? piece.direct()
+                            : resolved == null ? null : assets.texture(resolved);
                     if (tex == null) {
                         continue;
                     }

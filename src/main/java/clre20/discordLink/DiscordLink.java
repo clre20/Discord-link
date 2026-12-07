@@ -84,7 +84,7 @@ public final class DiscordLink extends JavaPlugin {
 
         lookup = new PlayerLookup(this, store);
         codes = new CodeManager(config.codeExpiryMinutes(), config.attemptWindowMinutes());
-        updates = new UpdateChecker(getPluginMeta().getVersion());
+        updates = new UpdateChecker(this, getPluginMeta().getVersion());
         updateNotifier = new UpdateNotifier(this);
         api = new ApiBridge(this);
         // 與舊插件同時存在時停用重疊的功能
@@ -148,9 +148,8 @@ public final class DiscordLink extends JavaPlugin {
         console.configure();
         status.configure();
         startDiscord();
-        if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            if (config().updateCheckOnStartup()) clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, clre20.discordLink.update.UpdateChecker.REPO, getPluginMeta().getVersion(), "discordlink.version", null);
-        } else {
+        // 有 HttpHub 時一律向它登記（它會讀 update-checker 的開關，關掉時 /httphub status 也看得到 DiscordLink）
+        if (!UpdateChecker.usingHttpHub() || !updateNotifier.registerWithHttpHub()) {
             updateNotifier.checkOnStartup();
         }
     }

@@ -71,6 +71,10 @@ chat:
   playerlist-delete-seconds: 0
   # 線上玩家清單圖片的名稱：luckperms = LuckPerms 前綴＋玩家名稱；tab = 遊戲內 Tab 清單的名稱（例如城鎮前綴）
   playerlist-name: "luckperms"
+  # 線上玩家清單圖片的寬度（遊戲 GUI 單位，80～400；固定不變，名稱太長會被截斷）
+  playerlist-image-width: 180
+  # 線上玩家清單圖片最少幾列（寬度固定；高度依人數往下加長，最多 100 人；沒人時至少留 1 列放「目前沒有玩家在線上」）
+  playerlist-image-min-rows: 1
 
 # ==========================================
 #  控制台頻道

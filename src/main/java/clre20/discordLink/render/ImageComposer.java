@@ -20,7 +20,6 @@ public final class ImageComposer {
 
     private static final int MAX_LINES = 40;
     private static final int SKIN_CACHE = 256;
-    private static final int TAB_ROWS = 20;
     private static final int TAB_MAX_PLAYERS = 100;
     private static final int MAX_TOOLTIP_WIDTH = 400;
 
@@ -29,8 +28,8 @@ public final class ImageComposer {
     private final IconRenderer icons;
     private final TextFlattener flattener;
     private final AssetPack assets;
-    /** 皮膚網址 → 臉部圖（含帽子層）；下載失敗存 null 以免重試。 */
-    private final java.util.Map<String, java.util.Optional<BufferedImage>> faces = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+    /** 皮膚網址 → 皮膚圖。 */
+    private final java.util.Map<String, java.util.Optional<BufferedImage>> skins = new java.util.LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(java.util.Map.Entry<String, java.util.Optional<BufferedImage>> eldest) {
             return size() > SKIN_CACHE;
@@ -88,7 +87,7 @@ public final class ImageComposer {
     /** 物品圖示（含數量），給 Discord 嵌入的縮圖；沒有圖示時回傳 null。 */
     public byte[] icon(ItemView v) throws IOException {
         downloadsLeft = 1;
-        if (v.skinUrl() == null && icons.icon(v.model(), 16 * s) == null) {
+        if (icons.icon(v.model(), 16 * s, v.colors()) == null) {
             return null;
         }
         BufferedImage img = new BufferedImage(18 * s, 18 * s, BufferedImage.TYPE_INT_ARGB);
@@ -129,40 +128,52 @@ public final class ImageComposer {
 
     // ---------- 線上玩家清單 ----------
 
-    /** 跟遊戲內 Tab 清單一樣的線上玩家圖片（每欄最多 20 人）。 */
+    /** 跟遊戲內 Tab 清單一樣的線上玩家圖片（寬 180、最少 1 列）。 */
     public byte[] playerList(Component title, List<PlayerRow> players) throws IOException {
+        return playerList(title, players, null, 180, 1);
+    }
+
+    /**
+     * 跟遊戲內 Tab 清單一樣的線上玩家圖片：標題與玩家都在原版的半透明黑框裡，每位玩家一格淡色底。
+     * 寬度固定；玩家一列一位往下排，少於 minRows 人時高度維持 minRows 列。
+     *
+     * @param empty   沒有玩家時第一列顯示的文字（null 時不顯示）
+     * @param width   寬度（GUI 單位），名稱太長會被截斷
+     * @param minRows 最少幾列
+     */
+    public byte[] playerList(Component title, List<PlayerRow> players, Component empty, int width, int minRows) throws IOException {
         List<PlayerRow> rows = players.size() > TAB_MAX_PLAYERS ? players.subList(0, TAB_MAX_PLAYERS) : players;
         downloadsLeft = 25;
-        List<TextRun> titleRuns = flattener.runs(title, 0x55FF55);
-        List<List<TextRun>> names = new ArrayList<>(rows.size());
-        float nameW = 0;
-        for (PlayerRow r : rows) {
-            List<TextRun> n = flattener.runs(r.name(), 0xFFFFFF);
-            names.add(n);
-            nameW = Math.max(nameW, font.width(n));
-        }
+        int w = Math.max(80, Math.min(400, width));
         int n = rows.size();
-        int cols = Math.max(1, (n + TAB_ROWS - 1) / TAB_ROWS);
-        int perCol = n == 0 ? 0 : (n + cols - 1) / cols;
-        int colW = 9 + (int) Math.ceil(nameW) + 3 + 10;
-        int gridW = cols * colW + (cols - 1) * 5;
-        int width = Math.max(gridW, (int) Math.ceil(font.width(titleRuns))) + 4;
-        int height = 2 + 10 + perCol * 9 + 1;
-        BufferedImage img = new BufferedImage(width * s, height * s, BufferedImage.TYPE_INT_ARGB);
+        int count = Math.max(n, Math.max(1, Math.min(TAB_MAX_PLAYERS, minRows)));
+        List<TextRun> titleRuns = flattener.runs(title, 0x55FF55);
+        int listTop = 1 + 9 + 1;
+        int height = listTop + count * 9;
+        int colW = w - 2;
+        BufferedImage img = new BufferedImage(w * s, height * s, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        // 標題直接在 Discord 背景上；玩家列在灰色外框裡（與 InteractiveChat DiscordSRV Addon 相同）
-        font.draw(g, titleRuns, (width - font.width(titleRuns)) / 2f, 2, s, true);
-        g.setColor(new Color(0x444444));
-        g.fillRect(0, 11 * s, width * s, (height - 11) * s);
-        int left = (width - gridW) / 2;
-        for (int i = 0; i < n; i++) {
-            int c = i / Math.max(1, perCol);
-            int r = i % Math.max(1, perCol);
-            int x = left + c * (colW + 5);
-            int y = 12 + r * 9;
-            g.setColor(new Color(0x606060));
+        // 原版 Tab 清單的外框：整塊半透明黑底（0x80000000）
+        g.setColor(new Color(0, 0, 0, 0x80));
+        g.fillRect(0, 0, w * s, height * s);
+        java.awt.Shape full = g.getClip();
+        g.setClip(s, 0, (w - 2) * s, 11 * s);
+        font.draw(g, titleRuns, Math.max(1, (w - font.width(titleRuns)) / 2f), 1, s, true);
+        g.setClip(full);
+        for (int i = 0; i < count; i++) {
+            int x = 1;
+            int y = listTop + i * 9;
+            // 每一格淡白色底（0x20FFFFFF）；沒有人的格子也畫，框的大小不變
+            g.setColor(new Color(255, 255, 255, 0x20));
             g.fillRect(x * s, y * s, colW * s, 8 * s);
+            if (i >= n) {
+                if (i == 0 && empty != null) {
+                    List<TextRun> er = flattener.runs(empty, 0xAAAAAA);
+                    font.draw(g, er, Math.max(1, (w - font.width(er)) / 2f), y, s, true);
+                }
+                continue;
+            }
             PlayerRow row = rows.get(i);
             BufferedImage face = row.skinUrl() == null ? null : face(row.skinUrl());
             if (face != null) {
@@ -171,7 +182,10 @@ public final class ImageComposer {
                 g.setColor(new Color(0x404040));
                 g.fillRect(x * s, y * s, 8 * s, 8 * s);
             }
-            font.draw(g, names.get(i), x + 9, y, s, true);
+            // 名稱超出寬度時截斷（不蓋到訊號格）
+            g.setClip((x + 9) * s, y * s, (colW - 9 - 12) * s, 9 * s);
+            font.draw(g, flattener.runs(row.name(), 0xFFFFFF), x + 9, y, s, true);
+            g.setClip(full);
             BufferedImage ping = assets.texture("gui/sprites/icon/" + pingSprite(row.ping()));
             if (ping != null) {
                 g.drawImage(ping, (x + colW - 11) * s, y * s, 10 * s, 8 * s, null);
@@ -257,12 +271,14 @@ public final class ImageComposer {
 
     /** 物品圖示、數量與耐久條（x, y 是 16×16 圖示的左上角）。 */
     private void stack(Graphics2D g, ItemView v, int x, int y) {
-        BufferedImage face = v.skinUrl() == null ? null : face(v.skinUrl());
-        BufferedImage icon = face != null ? null : icons.icon(v.model(), 16 * s);
-        if (face != null) {
-            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            g.drawImage(face, (x + 1) * s, (y + 1) * s, 14 * s, 14 * s, null);
-        } else if (icon != null) {
+        // 玩家頭顱：用皮膚畫成立體頭顱；沒有皮膚或下載失敗時用原版的 Steve 頭顱
+        String url = v.skinUrl() != null ? v.skinUrl() : v.owner() != null ? ownerSkin(v.owner()) : null;
+        BufferedImage skin = url == null ? null : skin(url);
+        BufferedImage icon = skin != null ? icons.playerHead(skin, 16 * s) : null;
+        if (icon == null) {
+            icon = icons.icon(v.model(), 16 * s, v.colors());
+        }
+        if (icon != null) {
             g.drawImage(v.glint() ? glint(icon) : icon, x * s, y * s, null);
         } else {
             font.draw(g, List.of(new TextRun("?", 0xFF55FF, true, false, false, false)), x + 5, y + 4, s, true);
@@ -279,9 +295,79 @@ public final class ImageComposer {
         }
     }
 
-    /** 下載（並快取）玩家皮膚，取出臉與帽子層。只接受 textures.minecraft.net。 */
+    /** 臉與帽子層（8×8），給線上玩家清單用。 */
     private BufferedImage face(String url) {
-        java.util.Optional<BufferedImage> cached = faces.get(url);
+        BufferedImage skin = skin(url);
+        if (skin == null) {
+            return null;
+        }
+        BufferedImage out = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.drawImage(skin, 0, 0, 8, 8, 8, 8, 16, 16, null);
+        g.drawImage(skin, 0, 0, 8, 8, 40, 8, 48, 16, null);
+        g.dispose();
+        return out;
+    }
+
+    /** 最近一分鐘查詢頭顱主人的時間。 */
+    private final java.util.ArrayDeque<Long> lookups = new java.util.ArrayDeque<>();
+
+    /** 頭顱主人 → 皮膚網址（查不到時記下時間，10 分鐘內不再查）。 */
+    private final java.util.Map<String, Object> owners = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, Object> eldest) {
+            return size() > SKIN_CACHE;
+        }
+    };
+
+    /**
+     * 用頭顱主人（UUID 或名稱）查皮膚網址：交給 Paper 的玩家資料查詢（有快取）。
+     * 在繪圖執行緒呼叫，算在這張圖的下載次數裡。
+     */
+    private String ownerSkin(String owner) {
+        Object cached = owners.get(owner);
+        if (cached instanceof String url) {
+            return url;
+        }
+        if (cached instanceof Long failedAt && System.currentTimeMillis() - failedAt < 10 * 60 * 1000L) {
+            return null;
+        }
+        if (downloadsLeft <= 0) {
+            return null;
+        }
+        // 全部頭顱合計每分鐘最多查 10 次，避免玩家用大量不同名稱的頭顱拖慢聊天轉送
+        long now = System.currentTimeMillis();
+        while (!lookups.isEmpty() && now - lookups.peekFirst() > 60_000L) {
+            lookups.pollFirst();
+        }
+        if (lookups.size() >= 10) {
+            return null;
+        }
+        lookups.addLast(now);
+        downloadsLeft--;
+        String url = null;
+        try {
+            java.util.UUID id = null;
+            try {
+                id = java.util.UUID.fromString(owner);
+            } catch (IllegalArgumentException notUuid) {
+                // 名稱
+            }
+            com.destroystokyo.paper.profile.PlayerProfile p = id != null
+                    ? org.bukkit.Bukkit.createProfile(id) : org.bukkit.Bukkit.createProfile(owner);
+            if (p.complete(true) && p.hasTextures() && p.getTextures().getSkin() != null) {
+                url = p.getTextures().getSkin().toString();
+            }
+        } catch (Exception | LinkageError ignored) {
+            url = null;
+        }
+        owners.put(owner, url != null ? url : (Object) System.currentTimeMillis());
+        return url;
+    }
+
+    /** 下載（並快取）玩家皮膚。只接受 textures.minecraft.net。 */
+    private BufferedImage skin(String url) {
+        java.util.Optional<BufferedImage> cached = skins.get(url);
         if (cached != null) {
             return cached.orElse(null);
         }
@@ -301,11 +387,10 @@ public final class ImageComposer {
                 byte[] body = res.body();
                 if (res.statusCode() == 200 && body.length < 64 * 1024) {
                     BufferedImage skin = ImageIO.read(new java.io.ByteArrayInputStream(body));
-                    if (skin != null && skin.getWidth() == 64 && skin.getHeight() >= 32) {
-                        out = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+                    if (skin != null && skin.getWidth() == 64 && (skin.getHeight() == 64 || skin.getHeight() == 32)) {
+                        out = new BufferedImage(64, skin.getHeight(), BufferedImage.TYPE_INT_ARGB);
                         Graphics2D g = out.createGraphics();
-                        g.drawImage(skin, 0, 0, 8, 8, 8, 8, 16, 16, null);
-                        g.drawImage(skin, 0, 0, 8, 8, 40, 8, 48, 16, null);
+                        g.drawImage(skin, 0, 0, null);
                         g.dispose();
                     }
                 }
@@ -318,13 +403,15 @@ public final class ImageComposer {
             downloadsLeft = 0;
             return null; // 不快取失敗，之後還可以再試
         }
-        faces.put(url, java.util.Optional.of(out));
+        skins.put(url, java.util.Optional.of(out));
         return out;
     }
 
     /** 關閉時釋放（繪圖執行緒）。 */
     void close() {
-        faces.clear();
+        skins.clear();
+        owners.clear();
+        lookups.clear();
         if (http != null) {
             http.close();
             http = null;

@@ -73,6 +73,29 @@ public final class DiscordLinkAPI {
         return svc.sendChannelMessage(caller, channelId, text, embed, files);
     }
 
+    /** 發送私訊，回傳詳細結果（失敗原因、Discord 錯誤代碼）。DiscordLink 沒有啟用時結果為 PLUGIN_DISABLED。 */
+    public static CompletableFuture<SendResult> sendDirectMessageResult(Plugin caller, UUID playerUuid, String text, MessageEmbed embed, List<FileUpload> files) {
+        DiscordBotService svc = DiscordBotService.get();
+        if (svc == null) {
+            return CompletableFuture.completedFuture(disabled());
+        }
+        return svc.sendDirectMessageResult(caller, playerUuid, text, embed, files);
+    }
+
+    /** 發送頻道訊息，回傳詳細結果（失敗原因、Discord 錯誤代碼）。DiscordLink 沒有啟用時結果為 PLUGIN_DISABLED。 */
+    public static CompletableFuture<SendResult> sendChannelMessageResult(Plugin caller, String channelId, String text, MessageEmbed embed, List<FileUpload> files) {
+        DiscordBotService svc = DiscordBotService.get();
+        if (svc == null) {
+            return CompletableFuture.completedFuture(disabled());
+        }
+        return svc.sendChannelMessageResult(caller, channelId, text, embed, files);
+    }
+
+    private static SendResult disabled() {
+        // DiscordLink 沒有啟用時讀不到 messages.yml，用固定說明
+        return new SendResult(false, SendResult.Reason.PLUGIN_DISABLED, "DiscordLink 沒有安裝或沒有啟用", 0, "", null);
+    }
+
     /** 取得連接的外部插件清單。 */
     public static List<DiscordBotService.PluginDiscordInfo> getConnectedPlugins() {
         DiscordBotService svc = DiscordBotService.get();

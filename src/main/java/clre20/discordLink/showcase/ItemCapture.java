@@ -87,12 +87,50 @@ public final class ItemCapture {
             }
         }
         String skin = null;
-        if (item.getType() == Material.PLAYER_HEAD && item.getItemMeta() instanceof SkullMeta sm
-                && sm.getPlayerProfile() != null && sm.getPlayerProfile().hasTextures()) {
-            URL url = sm.getPlayerProfile().getTextures().getSkin();
-            skin = url == null ? null : url.toString();
+        String owner = null;
+        if (item.getType() == Material.PLAYER_HEAD && item.getItemMeta() instanceof SkullMeta sm && sm.getPlayerProfile() != null) {
+            var profile = sm.getPlayerProfile();
+            if (profile.hasTextures()) {
+                URL url = profile.getTextures().getSkin();
+                skin = url == null ? null : url.toString();
+            } else if (profile.getId() != null) {
+                // 只記得主人（例如 /give 指定名稱的頭顱）：原版客戶端會自己查皮膚，畫圖時也去查
+                owner = profile.getId().toString();
+            } else if (profile.getName() != null && profile.getName().matches("[A-Za-z0-9_]{1,16}")) {
+                owner = profile.getName();
+            }
         }
-        return new ItemView(model, item.getAmount(), glint, durability, tooltip, skin);
+        return new ItemView(model, item.getAmount(), glint, durability, tooltip, skin, colors(item), owner);
+    }
+
+    /** 物品實際的顏色：染色（皮革裝備、狼鎧等）、藥水（藥水、藥水箭）、煙火之星。 */
+    private static java.util.Map<String, Integer> colors(ItemStack item) {
+        java.util.Map<String, Integer> out = new java.util.HashMap<>(2);
+        var dyed = item.getData(DataComponentTypes.DYED_COLOR);
+        if (dyed != null) {
+            out.put("dye", dyed.color().asRGB());
+        }
+        var potion = item.getData(DataComponentTypes.POTION_CONTENTS);
+        if (potion != null) {
+            try {
+                out.put("potion", potion.computeEffectiveColor().asRGB());
+            } catch (RuntimeException ignored) {
+                // 算不出顏色時用物品定義的預設色
+            }
+        }
+        var firework = item.getData(DataComponentTypes.FIREWORK_EXPLOSION);
+        if (firework != null && !firework.getColors().isEmpty()) {
+            // 同原版：多個顏色取平均
+            int r = 0, g = 0, b = 0;
+            for (org.bukkit.Color c : firework.getColors()) {
+                r += c.getRed();
+                g += c.getGreen();
+                b += c.getBlue();
+            }
+            int n = firework.getColors().size();
+            out.put("firework", (r / n) << 16 | (g / n) << 8 | (b / n));
+        }
+        return out;
     }
 
     static ItemView[] views(ItemStack[] items, Player viewer) {

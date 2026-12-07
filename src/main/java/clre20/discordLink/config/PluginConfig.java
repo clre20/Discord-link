@@ -55,6 +55,8 @@ public final class PluginConfig {
     private volatile String playerlistKeyword = "playerlist";
     private volatile int playerlistDeleteSeconds = 0;
     private volatile String playerlistName = "luckperms";
+    private volatile int playerlistImageWidth = 180;
+    private volatile int playerlistImageMinRows = 1;
 
     private volatile boolean consoleEnabled;
     private volatile String consoleChannelId = "";
@@ -182,6 +184,8 @@ public final class PluginConfig {
         playerlistDeleteSeconds = clamp(c.getInt("chat.playerlist-delete-seconds", 0), 0, 3600);
         String pn = trim(c.getString("chat.playerlist-name", "luckperms")).toLowerCase(Locale.ROOT);
         playerlistName = pn.equals("tab") ? "tab" : "luckperms";
+        playerlistImageWidth = clamp(c.getInt("chat.playerlist-image-width", 180), 80, 400);
+        playerlistImageMinRows = clamp(c.getInt("chat.playerlist-image-min-rows", 1), 1, 100);
 
         consoleEnabled = c.getBoolean("console.enabled", false);
         consoleChannelId = trim(c.getString("console.channel-id", ""));
@@ -376,6 +380,8 @@ public final class PluginConfig {
     public String playerlistKeyword() { return playerlistKeyword; }
     public int playerlistDeleteSeconds() { return playerlistDeleteSeconds; }
     public String playerlistName() { return playerlistName; }
+    public int playerlistImageWidth() { return playerlistImageWidth; }
+    public int playerlistImageMinRows() { return playerlistImageMinRows; }
 
     public boolean consoleEnabled() { return consoleEnabled && isSnowflake(consoleChannelId); }
     public String consoleChannelId() { return consoleChannelId; }

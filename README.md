@@ -4,7 +4,7 @@ DiscordLink 是 Paper 伺服器用的一站式 Discord 整合插件：帳號綁�
 
 其他插件（例如 AetherMart、Cmail）可以透過 **DiscordLinkAPI** 共用同一個機器人連線，發送私訊、附件與頻道訊息，或查詢綁定資料。
 
-> **版本檢查提示**：若伺服器有安裝 [HttpHub](https://github.com/clre20/HttpHub)，本插件自動由 HttpHub 集中處理版本檢查與管理員登入通知，避免各插件自開連線與背景執行緒。
+> **版本檢查提示**：若伺服器有安裝 [HttpHub](https://github.com/clre20/HttpHub)，本插件自動由 HttpHub 集中處理版本檢查與管理員登入通知；`/dclink version` 也改用 HttpHub 的共用連線查詢，避免各插件自開連線與背景執行緒。
 
 ## 功能特性
 
@@ -20,12 +20,12 @@ DiscordLink 是 Paper 伺服器用的一站式 Discord 整合插件：帳號綁�
 * **控制台頻道**：後台訊息合併分批送到 Discord（自動遮蔽 IP 與 Token）；指定身分組可以在頻道輸入指令，但只能執行白名單（`console.command-allowlist`，預設是空的，要自己列出允許的指令，例如 `list`、`tps`）裡的指令，黑名單再擋一次。
 * **伺服器事件通知**：開服、關服、加入、離開、首次加入、死亡、成就（附原版圖示，含 [CustomMilestone](https://github.com/clre20/CustomMilestone) 的自訂成就）；每一種都可以分別開關、分別指定頻道。
 * **機器人狀態**：機器人狀態顯示線上人數，也可以在聊天頻道主題顯示人數與 TPS。
-* **線上玩家清單**：在聊天頻道輸入 `playerlist` 或使用斜線指令 `/playerlist`，回覆與遊戲內 Tab 清單相同的渲染圖片（頭像、延遲、前後綴）；預設不刪除（`chat.playerlist-delete-seconds` 可設定秒數）。
+* **線上玩家清單**：在聊天頻道輸入 `playerlist` 或使用斜線指令 `/playerlist`，回覆與遊戲內 Tab 清單相同的渲染圖片（半透明黑框、頭像、延遲、前後綴）；寬度固定，一列一位往下排（高度跟著人數變），沒有玩家時留 1 列顯示「目前沒有玩家在線上」（`chat.playerlist-image-width`、`chat.playerlist-image-min-rows`）；預設不刪除（`chat.playerlist-delete-seconds` 可設定秒數）。
 * **管理員查詢**：Discord 斜線指令 `/querydc` 輸入時會列出已綁定的玩家可以直接選；`/querymc` 直接選 Discord 用戶，不需複製 ID（需要「管理員」或「管理伺服器」權限）。
 * **物品展示**：
   * 聊天輸入 `[item]` 顯示懸浮預覽，點擊開啟物品介面。
   * `[inv]`、`[ender]` 點擊開啟背包／終界箱快照；可預覽界伏盒與束口袋的內容物。
-  * 物品圖示和遊戲內背包看到的一樣：方塊類（原木、樓梯、箱子、界伏盒、床等）畫成立體，劍、三叉戟等畫成平面。
+  * 物品圖示和遊戲內背包看到的一樣：方塊類（原木、樓梯、箱子、界伏盒、床等）畫成立體，劍、三叉戟等畫成平面；頭顱（玩家、殭屍、骷髏、凋零骷髏、苦力怕、豬布林、終界龍）畫成立體，玩家頭顱用該玩家的皮膚；皮革裝備、狼鎧、藥水、藥水箭、煙火之星顯示實際顏色。
   * Discord 端附上嵌入卡片與渲染圖片；`[item]` 拿著界伏盒或束口袋時，另外附上內容物圖片。
 * **提及玩家**：聊天中打出玩家名稱（或 `@名稱`）時，被提及的玩家會聽到提示音。
 * **開發者 API（DiscordLinkAPI）**：其他插件直接共用機器人連線，非同步發送私訊（可附 PDF、圖片等檔案）與頻道訊息，查詢綁定狀態與 Discord ID；不必自己打包 JDA 或另開連線（AetherMart 因此小了 12 MB 以上、少了 15 條執行緒）。
@@ -145,11 +145,13 @@ public class MyDiscordService {
             return;
         }
         // 私訊：文字、embed（可為 null）、附件
-        DiscordLinkAPI.sendDirectMessage(plugin, player, "感謝您的購買，明細在附件。", null,
+        DiscordLinkAPI.sendDirectMessageResult(plugin, player, "感謝您的購買，明細在附件。", null,
                         List.of(FileUpload.fromData(pdf)))
-                .thenAccept(ok -> {
-                    if (!ok) {
-                        plugin.getLogger().warning("私訊失敗（玩家可能關閉了私訊）");
+                .thenAccept(result -> {
+                    if (!result.success()) {
+                        // 例如：DM_BLOCKED「對方不接受機器人的私訊…」、Discord 錯誤代碼 50007
+                        plugin.getLogger().warning("私訊失敗（" + result.reason() + "）：" + result.message()
+                                + (result.discordCode() != 0 ? "，Discord " + result.discordError() : ""));
                     }
                 });
     }
@@ -173,11 +175,33 @@ public class MyDiscordService {
 | `isBotReady()` | 機器人是否已連線完成 |
 | `isLinked(plugin, uuid)`、`getDiscordId(plugin, uuid)` | 玩家是否已綁定、綁定的 Discord ID |
 | `getLinkedPlayers(plugin)` | 所有已綁定玩家的 UUID |
-| `sendDirectMessage(plugin, uuid, text, embed, files)` | 私訊玩家，回傳 `CompletableFuture<Boolean>` |
-| `sendChannelMessage(plugin, channelId, text, embed, files)` | 發送頻道訊息，回傳 `CompletableFuture<Boolean>` |
+| `sendDirectMessageResult(plugin, uuid, text, embed, files)` | 私訊玩家，回傳 `CompletableFuture<SendResult>`（成功與否、原因代碼、詳細說明、Discord 錯誤代碼） |
+| `sendChannelMessageResult(plugin, channelId, text, embed, files)` | 發送頻道訊息，回傳 `CompletableFuture<SendResult>` |
+| `sendDirectMessage(...)`、`sendChannelMessage(...)` | 舊版，只回傳 `CompletableFuture<Boolean>`（失敗原因只記在後台） |
 | `getJda(plugin)` | 直接取得 JDA（進階用途） |
 
-> 外部插件每次發送私訊或頻道訊息時，DiscordLink 後台會記錄 `[Audit]` 日誌（來源插件、對象、附件數量）。
+> 外部插件每次發送私訊或頻道訊息時，DiscordLink 後台會記錄 `[Audit]` 日誌（來源插件、對象、附件數量）；失敗時另外記下原因。
+
+`SendResult.reason()` 的代碼：
+
+| 代碼 | 意思 |
+| :--- | :--- |
+| `SUCCESS` | 已送出（`messageId()` 是訊息 ID） |
+| `PLUGIN_DISABLED` | DiscordLink 沒有安裝或沒有啟用 |
+| `BOT_NOT_READY` | 機器人尚未連線 |
+| `DATABASE_UNAVAILABLE` | 綁定資料庫無法使用 |
+| `NOT_LINKED` | 玩家沒有綁定 Discord |
+| `INVALID_CHANNEL_ID`、`CHANNEL_NOT_FOUND` | 頻道 ID 格式錯誤、機器人找不到頻道 |
+| `INVALID_MESSAGE` | 空訊息或超過 Discord 限制（例如超過 2000 字） |
+| `USER_NOT_FOUND` | 找不到綁定的 Discord 帳號 |
+| `DM_BLOCKED` | 對方不接受機器人的私訊（Discord 50007） |
+| `MISSING_PERMISSIONS` | 機器人在頻道缺少權限（`message()` 會寫出缺少的權限） |
+| `FILE_TOO_LARGE` | 附件太大 |
+| `RATE_LIMITED` | 被 Discord 限速 |
+| `DISCORD_ERROR` | 其他 Discord 錯誤（看 `discordCode()`、`discordError()`） |
+| `INTERNAL_ERROR` | DiscordLink 內部錯誤或連線問題 |
+
+說明文字在 `messages.yml` 的 `api-error`，可以自己改。
 
 ---
 
@@ -328,11 +352,13 @@ public class MyDiscordService {
             return;
         }
         // DM: text, embed (may be null), attachments
-        DiscordLinkAPI.sendDirectMessage(plugin, player, "Thanks for your purchase, the receipt is attached.", null,
+        DiscordLinkAPI.sendDirectMessageResult(plugin, player, "Thanks for your purchase, the receipt is attached.", null,
                         List.of(FileUpload.fromData(pdf)))
-                .thenAccept(ok -> {
-                    if (!ok) {
-                        plugin.getLogger().warning("DM failed (the player may have DMs turned off)");
+                .thenAccept(result -> {
+                    if (!result.success()) {
+                        // e.g. DM_BLOCKED, Discord error code 50007
+                        plugin.getLogger().warning("DM failed (" + result.reason() + "): " + result.message()
+                                + (result.discordCode() != 0 ? ", Discord " + result.discordError() : ""));
                     }
                 });
     }
@@ -356,8 +382,11 @@ public class MyDiscordService {
 | `isBotReady()` | Whether the bot has finished connecting |
 | `isLinked(plugin, uuid)`, `getDiscordId(plugin, uuid)` | Whether the player is linked, and their Discord ID |
 | `getLinkedPlayers(plugin)` | UUIDs of all linked players |
-| `sendDirectMessage(plugin, uuid, text, embed, files)` | DM a player; returns `CompletableFuture<Boolean>` |
-| `sendChannelMessage(plugin, channelId, text, embed, files)` | Send a channel message; returns `CompletableFuture<Boolean>` |
+| `sendDirectMessageResult(plugin, uuid, text, embed, files)` | DM a player; returns `CompletableFuture<SendResult>` (success, reason code, detailed message, Discord error code) |
+| `sendChannelMessageResult(plugin, channelId, text, embed, files)` | Send a channel message; returns `CompletableFuture<SendResult>` |
+| `sendDirectMessage(...)`, `sendChannelMessage(...)` | Legacy; return only `CompletableFuture<Boolean>` (the reason is only logged) |
 | `getJda(plugin)` | Get JDA directly (advanced use) |
 
-> Every DM or channel message sent by another plugin is logged in DiscordLink's console as `[Audit]` (source plugin, target, attachment count).
+> Every DM or channel message sent by another plugin is logged in DiscordLink's console as `[Audit]` (source plugin, target, attachment count); failures are logged with their reason.
+
+`SendResult.reason()` codes: `SUCCESS`, `PLUGIN_DISABLED`, `BOT_NOT_READY`, `DATABASE_UNAVAILABLE`, `NOT_LINKED`, `INVALID_CHANNEL_ID`, `CHANNEL_NOT_FOUND`, `INVALID_MESSAGE`, `USER_NOT_FOUND`, `DM_BLOCKED` (Discord 50007), `MISSING_PERMISSIONS`, `FILE_TOO_LARGE`, `RATE_LIMITED`, `DISCORD_ERROR`, `INTERNAL_ERROR`. The messages are in `api-error` in `messages.yml`.

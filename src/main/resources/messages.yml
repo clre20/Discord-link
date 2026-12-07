@@ -136,6 +136,7 @@ reload:
 version:
   current: "<gray>目前版本：<white>{version}"
   checking: "<gray>正在檢查更新…"
+  checking-httphub: "<gray>正在透過 HttpHub 檢查更新…"
   newer: "<green>有新版本 <yellow>{latest}</yellow>（目前 {current}）\n<gray>{url}"
   latest: "<green>已是最新版本。"
   dev: "<yellow>目前版本比 GitHub 新（開發版）。"
@@ -193,8 +194,9 @@ console:
 # HTTP API 回應的 message 欄位
   audit-dm: "[Audit] 插件 '{plugin}' 透過機器人私訊玩家 {player}"
   audit-dm-files: "[Audit] 插件 '{plugin}' 透過機器人私訊玩家 {player}（附件 {files} 個）"
-  audit-dm-failed: "[Audit] 插件 '{plugin}' 私訊失敗：{reason}"
-  audit-dm-error: "[Audit] 插件 '{plugin}' 私訊時發生例外：{reason}"
+  # 其他插件透過 DiscordLink 發送失敗時，{target} 玩家 UUID 或頻道 ID、{reason} 原因代碼、{detail} 詳細原因（下面 api-error）
+  audit-dm-fail: "[Audit] 插件 '{plugin}' 私訊 {target} 失敗（{reason}）：{detail}"
+  audit-channel-fail: "[Audit] 插件 '{plugin}' 在頻道 {target} 發送失敗（{reason}）：{detail}"
   audit-channel: "[Audit] 插件 '{plugin}' 透過機器人在頻道 {channel} 發送訊息"
   audit-channel-files: "[Audit] 插件 '{plugin}' 透過機器人在頻道 {channel} 發送訊息（附件 {files} 個）"
   yaml-broken: "{file} 格式錯誤，已備份為 {backup} 並改用預設值：{reason}"
@@ -206,6 +208,23 @@ console:
   db-migrate-done: "已搬移 {table}：{count} 筆"
   filter-invalid: "console.filters 的正規表示式錯誤，已略過：{regex}"
   render-failed: "物品圖片產生失敗：{reason}"
+# 其他插件透過 DiscordLink API 發送訊息的結果說明（SendResult.message），{detail} 細節、{code} Discord 錯誤代碼
+api-error:
+  success: "已送出"
+  plugin-disabled: "DiscordLink 沒有安裝或沒有啟用"
+  bot-not-ready: "Discord 機器人尚未連線（沒有設定 Token、正在連線或已斷線）"
+  database-unavailable: "綁定資料庫無法使用，查不到玩家的 Discord 帳號"
+  not-linked: "玩家 {detail} 沒有綁定 Discord"
+  invalid-channel-id: "頻道 ID 格式不正確：{detail}"
+  channel-not-found: "機器人找不到頻道 {detail}（不存在、不是文字頻道，或機器人不在那個伺服器）"
+  invalid-message: "訊息不符合 Discord 限制（空訊息、文字超過 2000 字、嵌入或附件太多）：{detail}"
+  user-not-found: "找不到 Discord 帳號 {detail}（帳號可能已刪除）"
+  dm-blocked: "對方不接受機器人的私訊（關閉了伺服器成員私訊、封鎖了機器人，或與機器人沒有共同伺服器）"
+  missing-permissions: "機器人缺少權限：{detail}"
+  file-too-large: "附件太大，超過 Discord 的上傳上限"
+  rate-limited: "被 Discord 限速，請稍後再試：{detail}"
+  discord-error: "Discord 回傳錯誤 {code}：{detail}"
+  internal-error: "DiscordLink 發送時發生錯誤：{detail}"
 http:
   unauthorized: "API 金鑰錯誤"
   disabled: "API 金鑰未設定"
@@ -289,6 +308,8 @@ discord:
     image-title: "<green>線上玩家 ({online}/{max})"
     # 圖片裡每位玩家的名稱，{prefix} LuckPerms 前綴（含顏色）、{player} 玩家名稱
     image-name: "{prefix}<white>{player}"
+    # 沒有玩家在線上時，圖片框裡顯示的文字
+    image-empty: "<gray>目前沒有玩家在線上"
     header: "🟢 **線上玩家（{online}/{max}）**"
     # {players} 玩家名稱（用 separator 分隔）
     body: "{players}"

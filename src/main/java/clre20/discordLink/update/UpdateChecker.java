@@ -1,12 +1,14 @@
 package clre20.discordLink.update;
 
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 
 import java.util.concurrent.CompletableFuture;
 
 /**
  * 從 GitHub Releases 檢查新版本。
  * 結果快取 10 分鐘（失敗 1 分鐘）、不定時輪詢；同一時間只會有一個查詢在進行。
- * 網路請求只用一條背景執行緒。
+ * 有裝 HttpHub 時走 HttpHub 的共用 HttpClient；沒有時才自己用一條虛擬執行緒查詢。
  */
 public final class UpdateChecker {
 
@@ -24,11 +26,13 @@ public final class UpdateChecker {
     public record Result(Status status, String current, String latest, String reasonKey, String reasonArg) {
     }
 
+    private final Plugin plugin;
     private final String current;
     private CompletableFuture<Result> cached;
     private long cachedAt;
 
-    public UpdateChecker(String current) {
+    public UpdateChecker(Plugin plugin, String current) {
+        this.plugin = plugin;
         this.current = current;
     }
 
@@ -56,9 +60,9 @@ public final class UpdateChecker {
         // 無常駐線程，不需關閉
     }
 
-    /** 讀 github.com 的轉址取得最新版本（不走 API，不受每小時 60 次限制）；查詢時才用一條虛擬執行緒。 */
+    /** 讀 github.com 的轉址取得最新版本（不走 API，不受每小時 60 次限制）。 */
     private CompletableFuture<Result> fetch() {
-        return UpdateLookup.latest(REPO, "DiscordLink/" + current).handle((latest, err) -> {
+        return lookup().handle((latest, err) -> {
             if (err != null) {
                 return failed("version.reason-offline", "");
             }
@@ -69,6 +73,31 @@ public final class UpdateChecker {
             Status status = cmp > 0 ? Status.NEWER : cmp < 0 ? Status.DEV : Status.LATEST;
             return new Result(status, current, latest, null, null);
         });
+    }
+
+    /** 有 HttpHub 時交給它的共用 HttpClient；HttpHub 送不出去時才自己查。 */
+    private CompletableFuture<String> lookup() {
+        String agent = "DiscordLink/" + current;
+        if (usingHttpHub()) {
+            try {
+                return HubUpdateLookup.latest(plugin, REPO, agent);
+            } catch (RuntimeException | LinkageError ignored) {
+                // HttpHub 在這一刻被停用：改用自己的查詢
+            }
+        }
+        return UpdateLookup.latest(REPO, agent);
+    }
+
+    /** 目前是否透過 HttpHub 查詢（先確認插件啟用，才碰 HttpHub 的類別）。 */
+    public static boolean usingHttpHub() {
+        if (!Bukkit.getPluginManager().isPluginEnabled("HttpHub")) {
+            return false;
+        }
+        try {
+            return HubUpdateLookup.available();
+        } catch (LinkageError e) {
+            return false;
+        }
     }
 
     private Result failed(String key, String arg) {
