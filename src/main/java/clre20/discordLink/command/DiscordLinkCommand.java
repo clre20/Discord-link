@@ -69,6 +69,12 @@ public final class DiscordLinkCommand implements TabExecutor {
                     bypass(sender, label, args);
                 }
             }
+            case "view" -> {
+                // 點聊天訊息中的物品時執行（不列在說明裡）
+                if (sender instanceof org.bukkit.entity.Player p && plugin.itemLinks() != null) {
+                    plugin.itemLinks().open(p, args.length >= 2 ? args[1] : null);
+                }
+            }
             case "admin" -> {
                 if (check(sender, PERM_ADMIN)) {
                     admin(sender, label, args);

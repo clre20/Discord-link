@@ -87,7 +87,7 @@ public final class ImageComposer {
     /** 物品圖示（含數量），給 Discord 嵌入的縮圖；沒有圖示時回傳 null。 */
     public byte[] icon(ItemView v) throws IOException {
         downloadsLeft = 1;
-        if (icons.icon(v.model(), 16 * s, v.colors()) == null) {
+        if (icons.icon(v, 16 * s) == null) {
             return null;
         }
         BufferedImage img = new BufferedImage(18 * s, 18 * s, BufferedImage.TYPE_INT_ARGB);
@@ -117,7 +117,7 @@ public final class ImageComposer {
             g.drawImage(frameImg, 0, 0, 26 * s, 26 * s, null);
         }
         if (icon != null) {
-            BufferedImage ic = icons.icon(icon.model(), 16 * s);
+            BufferedImage ic = icons.icon(icon, 16 * s);
             if (ic != null) {
                 g.drawImage(icon.glint() ? glint(ic) : ic, 5 * s, 5 * s, null);
             }
@@ -276,7 +276,7 @@ public final class ImageComposer {
         BufferedImage skin = url == null ? null : skin(url);
         BufferedImage icon = skin != null ? icons.playerHead(skin, 16 * s) : null;
         if (icon == null) {
-            icon = icons.icon(v.model(), 16 * s, v.colors());
+            icon = icons.icon(v, 16 * s);
         }
         if (icon != null) {
             g.drawImage(v.glint() ? glint(icon) : icon, x * s, y * s, null);

@@ -6,7 +6,7 @@
 
     <groupId>clre20</groupId>
     <artifactId>DiscordLink</artifactId>
-    <version>1.12.1</version>
+    <version>1.13.0</version>
     <packaging>jar</packaging>
 
     <name>DiscordLink</name>
@@ -85,6 +85,10 @@
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
         </repository>
+        <repository>
+            <id>codemc-releases</id>
+            <url>https://repo.codemc.io/repository/maven-releases/</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -113,6 +117,13 @@
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-core</artifactId>
             <version>2.24.3</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- 聊天訊息中的物品可點擊（選用，softdepend） -->
+        <dependency>
+            <groupId>com.github.retrooper</groupId>
+            <artifactId>packetevents-spigot</artifactId>
+            <version>2.14.0</version>
             <scope>provided</scope>
         </dependency>
         <!-- 共用 HTTP 端口（選用，softdepend） -->

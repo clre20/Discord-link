@@ -38,8 +38,8 @@ import java.util.zip.ZipOutputStream;
 public final class AssetDownloader {
 
     /** 資源包檔名；需要的內容有增加時改名，舊的會被刪掉並重新下載。 */
-    static final String PACK = "pack-5.zip";
-    private static final String[] OLD_PACKS = {"pack.zip", "pack-2.zip", "pack-3.zip", "pack-4.zip"};
+    static final String PACK = "pack-6.zip";
+    private static final String[] OLD_PACKS = {"pack.zip", "pack-2.zip", "pack-3.zip", "pack-4.zip", "pack-5.zip"};
     static final String UNIFONT_ZIP = "unifont.zip";
     static final String UNIFONT_JSON = "unifont.json";
 
@@ -52,6 +52,9 @@ public final class AssetDownloader {
             "assets/minecraft/textures/block/",
             "assets/minecraft/textures/entity/chest/",
             "assets/minecraft/textures/entity/shulker/",
+            // 旗幟與盾牌（底色與圖案）
+            "assets/minecraft/textures/entity/banner/",
+            "assets/minecraft/textures/entity/shield/",
             // 頭顱（玩家頭顱沒有皮膚時用 Steve）
             "assets/minecraft/textures/entity/player/wide/steve.png",
             "assets/minecraft/textures/entity/skeleton/skeleton.png",

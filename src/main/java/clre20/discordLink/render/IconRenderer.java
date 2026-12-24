@@ -82,8 +82,21 @@ final class IconRenderer {
      * @param colors 物品實際的顏色，鍵為物品定義 tints 的類型（dye、potion、firework）；沒有的用物品定義的預設色
      */
     BufferedImage icon(String itemId, int size, Map<String, Integer> colors) {
+        return icon(itemId, size, colors, List.of());
+    }
+
+    /** 物品圖示：顏色與旗幟／盾牌圖案都照物品實際的資料。 */
+    BufferedImage icon(ItemView v, int size) {
+        return icon(v.model(), size, v.colors(), v.layers());
+    }
+
+    /**
+     * @param layers 旗幟、盾牌的圖案（第一層是底色）；其他物品為空
+     */
+    BufferedImage icon(String itemId, int size, Map<String, Integer> colors, List<ItemView.Layer> layers) {
         Map<String, Integer> c = colors == null ? Map.of() : colors;
-        String key = itemId + "@" + size + (c.isEmpty() ? "" : c.toString());
+        List<ItemView.Layer> l = layers == null ? List.of() : layers;
+        String key = itemId + "@" + size + (c.isEmpty() ? "" : c.toString()) + (l.isEmpty() ? "" : l.toString());
         BufferedImage cached = cache.get(key);
         if (cached != null) {
             return cached;
@@ -92,7 +105,9 @@ final class IconRenderer {
         try {
             Resolved r = resolveItem(itemId, c);
             if (r != null) {
-                img = renderModel(r, size, itemId.endsWith("shulker_box") || itemId.endsWith("chest"));
+                img = "banner".equals(r.shape()) || "shield".equals(r.shape())
+                        ? entityModel(r.shape(), l, load(r.model()).gui(), size)
+                        : renderModel(r, size, itemId.endsWith("shulker_box") || itemId.endsWith("chest"));
             }
         } catch (RuntimeException ignored) {
             img = null;
@@ -151,6 +166,10 @@ final class IconRenderer {
                 }
                 if (st.equals("shulker_box")) {
                     return new Resolved(strip(base), new int[0], "entity/shulker/" + (tex == null ? "shulker" : strip(tex)), "shulker_box", null, null);
+                }
+                if (st.equals("banner") || st.equals("shield")) {
+                    // 旗幟、盾牌：圖案在 entityModel 依物品的 layers 疊出來
+                    return new Resolved(strip(base), new int[0], null, st, null, null);
                 }
                 if (st.equals("player_head")) {
                     return new Resolved(strip(base), new int[0], "entity/player/wide/steve", "head:player", null, null);
@@ -426,6 +445,105 @@ final class IconRenderer {
             g.dispose();
         }
         return renderPieces(List.of(new Piece(shape, Map.of("entity", "skin"), new int[0], null, src)), gui, size);
+    }
+
+    // ---------- 旗幟、盾牌 ----------
+
+    /** 原版實體模型的方塊：位置 x, y, z、大小 w, h, d、材質起點 u, v（實體座標，y 向下）。 */
+    private static final double[][] BANNER_BOXES = {
+            {-1, -42, -1, 2, 42, 2, 44, 0},   // 旗桿
+            {-10, -44, -1, 20, 2, 2, 0, 42},  // 橫桿
+            {-10, -44, -2, 20, 40, 1, 0, 0},  // 旗面（位移 y -44）
+    };
+    private static final double[][] SHIELD_BOXES = {
+            {-6, -11, -2, 12, 22, 1, 0, 0},   // 盾面
+            {-1, -3, -1, 2, 6, 6, 26, 0},     // 握把
+    };
+
+    /**
+     * 旗幟、盾牌：先把底色與圖案疊成一張材質（同原版逐層乘上染料顏色），再畫出實體模型。
+     * 座標換算同物品定義的 transformation：旗幟縮放 (2/3, -2/3, -2/3) 並位移 (0.5, 0, 0.5)；盾牌縮放 (1, -1, -1)。
+     */
+    private BufferedImage entityModel(String shape, List<ItemView.Layer> layers, JsonObject gui, int size) {
+        boolean banner = shape.equals("banner");
+        BufferedImage tex = patternTexture(banner, layers);
+        if (tex == null) {
+            return null;
+        }
+        double s = banner ? 2 / 3.0 : 1;
+        double off = banner ? 8 : 0;
+        double[] rot = vec(gui, "rotation", 30, 225, 0);
+        double[] tr = vec(gui, "translation", 0, 0, 0);
+        double[] sc = vec(gui, "scale", 0.625, 0.625, 0.625);
+        double tw = 16.0 / tex.getWidth();
+        double th = 16.0 / tex.getHeight();
+        List<Face> faces = new ArrayList<>();
+        for (double[] b : banner ? BANNER_BOXES : SHIELD_BOXES) {
+            double x0 = b[0], y0 = b[1], z0 = b[2], x1 = x0 + b[3], y1 = y0 + b[4], z1 = z0 + b[5];
+            double w = b[3], h = b[4], d = b[5], u = b[6], v = b[7];
+            double[] t0 = {x0, y0, z0}, t1 = {x1, y0, z0}, t2 = {x1, y1, z0}, t3 = {x0, y1, z0};
+            double[] l0 = {x0, y0, z1}, l1 = {x1, y0, z1}, l2 = {x1, y1, z1}, l3 = {x0, y1, z1};
+            double u0 = u, u1 = u + d, u2 = u + d + w, u22 = u + d + w + w, u3 = u + d + w + d, u4 = u + d + w + d + w;
+            double v0 = v, v1 = v + d, v2 = v + d + h;
+            // 同原版 ModelPart.Cube：每個面的頂點順序、材質範圍與方向（實體座標）
+            double[][][] verts = {{l1, l0, t0, t1}, {t2, t3, l3, l2}, {t0, l0, l3, t3}, {t1, t0, t3, t2}, {l1, t1, t2, l2}, {l0, l1, l2, l3}};
+            double[][] uvs = {{u1, v0, u2, v1}, {u2, v1, u22, v0}, {u0, v1, u1, v2}, {u1, v1, u2, v2}, {u2, v1, u3, v2}, {u3, v1, u4, v2}};
+            double[][] normals = {{0, -1, 0}, {0, 1, 0}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}, {0, 0, 1}};
+            for (int k = 0; k < 6; k++) {
+                double[][] vt = verts[k];
+                // 頂點 1 對應 (u0, v0)、頂點 0 對應 (u1, v0)、頂點 2 對應 (u0, v1)
+                double[][] order = {vt[1], vt[0], vt[3], vt[2]};
+                double[][] screen = new double[4][];
+                double depth = 0;
+                for (int i = 0; i < 4; i++) {
+                    double[] q = {off + s * order[i][0], -s * order[i][1], off - s * order[i][2]};
+                    double[] p = display(q, rot, tr, sc);
+                    screen[i] = new double[]{size / 2.0 + p[0] * size / 16.0, size / 2.0 - p[1] * size / 16.0};
+                    depth += p[2];
+                }
+                double[] n = rotate(new double[]{normals[k][0], -normals[k][1], -normals[k][2]}, rot);
+                if (n[2] < -1e-4) {
+                    continue; // 背面
+                }
+                // 原版這兩種物品在介面是正面打光（gui_light: front）
+                float shade = n[2] > 0.7 ? 1f : n[1] > 0.5 ? 0.9f : n[1] < -0.5 ? 0.5f : 0.7f;
+                double[] r = uvs[k];
+                double[] uv = {r[0] * tw, r[1] * th, r[2] * tw, r[3] * th};
+                faces.add(new Face(screen, depth / 4, tex, uv, 0, shade, 0xFFFFFF));
+            }
+        }
+        faces.sort((a, b) -> Double.compare(a.depth, b.depth));
+        BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        for (Face f : faces) {
+            drawFace(g, f);
+        }
+        g.dispose();
+        return out;
+    }
+
+    /** 底材質（木頭部分）加上各層圖案；盾牌沒有圖案時用原版的木盾材質。 */
+    private BufferedImage patternTexture(boolean banner, List<ItemView.Layer> layers) {
+        String dir = banner ? "entity/banner/" : "entity/shield/";
+        BufferedImage base = assets.texture(dir + (banner ? "banner_base" : layers.isEmpty() ? "shield_base_nopattern" : "shield_base"));
+        if (base == null) {
+            return null;
+        }
+        BufferedImage out = new BufferedImage(base.getWidth(), base.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.drawImage(base, 0, 0, null);
+        for (ItemView.Layer layer : layers) {
+            if (!layer.texture().matches("[a-z0-9_]{1,64}")) {
+                continue;
+            }
+            BufferedImage mask = assets.texture(dir + layer.texture());
+            if (mask != null) {
+                g.drawImage(tint(mask, layer.rgb() & 0xFFFFFF, 1f), 0, 0, base.getWidth(), base.getHeight(), null);
+            }
+        }
+        g.dispose();
+        return out;
     }
 
     private static String resolveTexture(Map<String, String> textures, String key) {

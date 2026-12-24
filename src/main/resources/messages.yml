@@ -48,6 +48,8 @@ showcase:
   # 滑鼠移到 [背包] 上顯示的文字
   click-hover: "<gray>點擊查看（{minutes} 分鐘內有效）"
   cooldown: "<red>展示背包太頻繁了，請 {seconds} 秒後再試。"
+  # 點聊天訊息中的物品時，預覽已過期（超過 snapshot-minutes）
+  view-expired: "<red>這個物品的預覽已經過期了。"
   # 點擊後開啟的介面（Discord 圖片也用同樣的標題）
   gui:
     item-title: "{player} 的物品"
@@ -178,6 +180,7 @@ console:
   update-failed: "檢查更新失敗：{reason}"
   conflict-discordsrv: "偵測到 DiscordSRV，聊天互通、控制台、通知、狀態與 playerlist 已停用（避免重複）。移除 DiscordSRV 後重啟即可使用。"
   conflict-interactivechat: "偵測到 InteractiveChat，遊戲內物品展示與提及已停用（避免重複）。移除 InteractiveChat 後重啟即可使用。"
+  packetevents-failed: "無法向 PacketEvents 註冊，聊天訊息中只有死亡訊息的物品可以點：{reason}"
   chat-channel-missing: "找不到聊天頻道 {id}，請確認 chat.channel-id。"
   console-channel-missing: "找不到控制台頻道 {id}，請確認 console.channel-id。"
   notify-channel-missing: "找不到通知頻道 {id}，請確認 notifications.{type}.channel-id。"

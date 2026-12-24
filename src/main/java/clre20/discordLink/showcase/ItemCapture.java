@@ -100,7 +100,50 @@ public final class ItemCapture {
                 owner = profile.getName();
             }
         }
-        return new ItemView(model, item.getAmount(), glint, durability, tooltip, skin, colors(item), owner);
+        return new ItemView(model, item.getAmount(), glint, durability, tooltip, skin, colors(item), owner, layers(item));
+    }
+
+    /**
+     * 旗幟與盾牌的圖案：第一層是底色，之後照順序疊上圖案。
+     * 沒有底色的盾牌（沒染色、沒圖案）回傳空清單，畫成原版的木盾。
+     */
+    private static List<ItemView.Layer> layers(ItemStack item) {
+        Material type = item.getType();
+        boolean shield = type == Material.SHIELD;
+        String name = type.name();
+        if (!shield && !name.endsWith("_BANNER")) {
+            return List.of();
+        }
+        org.bukkit.DyeColor base = null;
+        if (shield) {
+            base = item.getData(DataComponentTypes.BASE_COLOR);
+        } else {
+            try {
+                base = org.bukkit.DyeColor.valueOf(name.substring(0, name.length() - "_BANNER".length()));
+            } catch (IllegalArgumentException ignored) {
+                return List.of();
+            }
+        }
+        var patterns = item.getData(DataComponentTypes.BANNER_PATTERNS);
+        if (base == null && (patterns == null || patterns.patterns().isEmpty())) {
+            return List.of();
+        }
+        List<ItemView.Layer> out = new java.util.ArrayList<>();
+        out.add(new ItemView.Layer("base", (base == null ? org.bukkit.DyeColor.WHITE : base).getColor().asRGB()));
+        if (patterns != null) {
+            // 原版最多畫 16 層
+            for (var p : patterns.patterns()) {
+                if (out.size() > 16) {
+                    break;
+                }
+                var key = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                        .getRegistry(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN).getKey(p.getPattern());
+                if (key != null && key.namespace().equals(Key.MINECRAFT_NAMESPACE)) {
+                    out.add(new ItemView.Layer(key.value(), p.getColor().getColor().asRGB()));
+                }
+            }
+        }
+        return out;
     }
 
     /** 物品實際的顏色：染色（皮革裝備、狼鎧等）、藥水（藥水、藥水箭）、煙火之星。 */

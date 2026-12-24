@@ -50,6 +50,8 @@ public final class DiscordLink extends JavaPlugin {
     private StatusUpdater status;
     private RoleSync roles;
     private ShowcaseListener showcase;
+    private clre20.discordLink.showcase.ItemLinks itemLinks;
+    private clre20.discordLink.showcase.ItemLinkPackets itemLinkPackets;
     private boolean discordSrv;
     private boolean interactiveChat;
 
@@ -111,6 +113,7 @@ public final class DiscordLink extends JavaPlugin {
         showcase = new ShowcaseListener(this, menu);
         showcase.setDisabled(interactiveChat);
         chat.setShowcase(showcase);
+        itemLinks = new clre20.discordLink.showcase.ItemLinks(this, menu);
 
         discord = new DiscordBot(this, jda -> {
             chat.onReady(jda);
@@ -128,6 +131,15 @@ public final class DiscordLink extends JavaPlugin {
         getServer().getScheduler().runTaskAsynchronously(this, players::loadOffline);
         pm.registerEvents(menu, this);
         pm.registerEvents(showcase, this);
+        pm.registerEvents(itemLinks, this);
+        // 有 PacketEvents 時，所有系統訊息裡的物品都可以點；沒有時只處理死亡訊息
+        if (pm.isPluginEnabled("packetevents")) {
+            try {
+                itemLinkPackets = new clre20.discordLink.showcase.ItemLinkPackets(itemLinks);
+            } catch (RuntimeException | LinkageError e) {
+                getLogger().warning(messages.console("packetevents-failed", "reason", e));
+            }
+        }
         pm.registerEvents(chat, this);
         pm.registerEvents(notifier, this);
         pm.registerEvents(roles, this);
@@ -176,6 +188,16 @@ public final class DiscordLink extends JavaPlugin {
         }
         if (showcase != null) {
             showcase.clear();
+        }
+        if (itemLinkPackets != null) {
+            try {
+                itemLinkPackets.unregister();
+            } catch (RuntimeException | LinkageError ignored) {
+                // PacketEvents 已經先停用
+            }
+        }
+        if (itemLinks != null) {
+            itemLinks.clear();
         }
         if (roles != null) {
             roles.clear();
@@ -278,6 +300,15 @@ public final class DiscordLink extends JavaPlugin {
     /** 這則聊天是否需要為 Discord 準備圖片資料。 */
     public boolean wantsDiscordImages() {
         return !discordSrv && config.chatEnabled() && config.discordImages() && render.ready() && discord.online();
+    }
+
+    /** 是否同時安裝 InteractiveChat（有的話不處理聊天中的物品）。 */
+    public boolean interactiveChat() {
+        return interactiveChat;
+    }
+
+    public clre20.discordLink.showcase.ItemLinks itemLinks() {
+        return itemLinks;
     }
 
     public RenderService render() {

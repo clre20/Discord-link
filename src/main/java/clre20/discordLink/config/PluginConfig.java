@@ -92,6 +92,7 @@ public final class PluginConfig {
     private volatile boolean discordImages = true;
     private volatile int imageScale = 2;
     private volatile boolean advancedTooltip = true;
+    private volatile boolean clickableItems = true;
     private volatile String imageLanguage = "zh_tw";
 
     private volatile boolean mentionEnabled = true;
@@ -251,6 +252,7 @@ public final class PluginConfig {
         discordImages = c.getBoolean("showcase.discord-images", true);
         imageScale = clamp(c.getInt("showcase.image-scale", 2), 1, 4);
         advancedTooltip = c.getBoolean("showcase.advanced-tooltip", true);
+        clickableItems = c.getBoolean("showcase.clickable-items", true);
         imageLanguage = trim(c.getString("showcase.language", "zh_tw"));
 
         mentionEnabled = c.getBoolean("mention.enabled", true);
@@ -414,6 +416,7 @@ public final class PluginConfig {
     public boolean discordImages() { return discordImages; }
     public int imageScale() { return imageScale; }
     public boolean advancedTooltip() { return advancedTooltip; }
+    public boolean clickableItems() { return clickableItems; }
     public String imageLanguage() { return imageLanguage; }
 
     public boolean mentionEnabled() { return mentionEnabled; }

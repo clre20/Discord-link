@@ -25,7 +25,8 @@ DiscordLink 是 Paper 伺服器用的一站式 Discord 整合插件：帳號綁�
 * **物品展示**：
   * 聊天輸入 `[item]` 顯示懸浮預覽，點擊開啟物品介面。
   * `[inv]`、`[ender]` 點擊開啟背包／終界箱快照；可預覽界伏盒與束口袋的內容物。
-  * 物品圖示和遊戲內背包看到的一樣：方塊類（原木、樓梯、箱子、界伏盒、床等）畫成立體，劍、三叉戟等畫成平面；頭顱（玩家、殭屍、骷髏、凋零骷髏、苦力怕、豬布林、終界龍）畫成立體，玩家頭顱用該玩家的皮膚；皮革裝備、狼鎧、藥水、藥水箭、煙火之星顯示實際顏色。
+  * 物品圖示和遊戲內背包看到的一樣：方塊類（原木、樓梯、箱子、界伏盒、床等）畫成立體，劍、三叉戟等畫成平面；頭顱（玩家、殭屍、骷髏、凋零骷髏、苦力怕、豬布林、終界龍）畫成立體，玩家頭顱用該玩家的皮膚；皮革裝備、狼鎧、藥水、藥水箭、煙火之星顯示實際顏色；旗幟與盾牌畫出實際的底色和圖案。
+  * 其他聊天訊息中的物品（死亡訊息的武器、其他插件廣播的物品等）也可以點開 3×3 預覽；有安裝 PacketEvents 時處理所有訊息，沒有時只處理死亡訊息（`showcase.clickable-items`）。
   * Discord 端附上嵌入卡片與渲染圖片；`[item]` 拿著界伏盒或束口袋時，另外附上內容物圖片。
 * **提及玩家**：聊天中打出玩家名稱（或 `@名稱`）時，被提及的玩家會聽到提示音。
 * **開發者 API（DiscordLinkAPI）**：其他插件直接共用機器人連線，非同步發送私訊（可附 PDF、圖片等檔案）與頻道訊息，查詢綁定狀態與 Discord ID；不必自己打包 JDA 或另開連線（AetherMart 因此小了 12 MB 以上、少了 15 條執行緒）。
@@ -232,7 +233,8 @@ Other plugins (such as AetherMart and Cmail) can share the same bot connection t
 * **Item showcase**:
   * Type `[item]` in chat for a hover preview; click it to open the item.
   * Click `[inv]` or `[ender]` to open an inventory or ender chest snapshot; shulker box and bundle contents can be previewed.
-  * Item icons look like they do in your inventory: blocks (logs, stairs, chests, shulker boxes, beds, etc.) are drawn in 3D, swords and tridents flat.
+  * Item icons look like they do in your inventory: blocks (logs, stairs, chests, shulker boxes, beds, etc.) are drawn in 3D, swords and tridents flat; banners and shields show their real colors and patterns.
+  * Items in other chat messages (the weapon in a death message, items announced by other plugins, etc.) can also be clicked to open a 3×3 preview. With PacketEvents installed this covers every message; without it, only death messages (`showcase.clickable-items`).
   * Discord gets an embed card with a rendered image; with a shulker box or bundle in hand, `[item]` also attaches an image of its contents.
 * **Player mentions**: typing a player's name (or `@name`) in chat plays a sound for that player.
 * **Developer API (DiscordLinkAPI)**: other plugins share the bot connection to send DMs (with PDFs, images and other files) and channel messages asynchronously and to look up links and Discord IDs, without bundling JDA or opening another connection (this made AetherMart 12 MB+ smaller and saved 15 threads).

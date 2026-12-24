@@ -224,6 +224,12 @@ public final class SnapshotMenu implements Listener {
         viewer.openInventory(inv);
     }
 
+    /** 聊天訊息中的物品：3×3，物品在中間（界伏盒、束口袋可以再點開內容）。主執行緒呼叫。 */
+    void openItem(Player viewer, ItemStack item) {
+        Component title = plugin.messages().componentWith("showcase.gui.preview-title", Map.of("item", ItemCapture.name(item)));
+        open(viewer, new SnapshotHolder("", Kind.PREVIEW, previewLayout(item, false), title, null));
+    }
+
     // ---------- 點擊預覽 ----------
 
     /** 單一物品的預覽：3×3，物品在中間，下排中間是「返回」。 */

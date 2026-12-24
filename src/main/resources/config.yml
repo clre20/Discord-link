@@ -165,6 +165,9 @@ showcase:
   cooldown-seconds: 5
   # 背包快照可以點開的時間（分鐘）
   snapshot-minutes: 5
+  # 聊天訊息中的物品（死亡訊息的武器、其他插件廣播的物品等）可以點開 3×3 預覽，在 snapshot-minutes 內有效
+  # 有安裝 PacketEvents 時處理所有訊息，沒有時只處理死亡訊息
+  clickable-items: true
   # 同步到 Discord 時附上圖片（第一次啟用時會在背景下載原版材質，約 4.5 MB）
   discord-images: true
   # 圖片倍率（1～4）
